@@ -84,6 +84,24 @@ body {
 }
 .hint { position: absolute; top: 16px; left: 14px; pointer-events: none; color: var(--ink); opacity: 0.62; }
 .scene-switch { position: absolute; top: 10px; right: 12px; }
+.zoom {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  display: grid; gap: 2px; padding: 3px; border-radius: 999px;
+  background: var(--chip); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line);
+}
+.zoom button {
+  appearance: none; border: 0; background: transparent; color: var(--ink); cursor: pointer;
+  width: 34px; height: 34px; border-radius: 50%; font: 400 1.25rem/1 var(--f-body);
+  display: grid; place-items: center;
+}
+.zoom button:hover { background: var(--line); }
+.toast {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 999px; text-align: center;
+  background: var(--ink); color: var(--paper); font: 400 0.85rem/1.3 var(--f-body);
+  opacity: 0; transition: opacity 0.2s ease;
+}
+.toast.on { opacity: 0.92; }
 .bar {
   position: absolute; left: 12px; right: 12px; bottom: 12px;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
@@ -192,7 +210,12 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; display: flex; fl
   <div class="hero">
     <div class="stage" id="stage" aria-label="Interactive 3D view of the Model 01 handle. Drag to turn it.">
       <div class="stage-status" id="stage-status">Loading the 3D view…</div>
-      <span class="label hint">Drag to turn · pinch or Ctrl-scroll to zoom</span>
+      <span class="label hint">Drag to turn · pinch or scroll to zoom</span>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button type="button" id="z-in" aria-label="Zoom in">+</button>
+        <button type="button" id="z-out" aria-label="Zoom out">−</button>
+      </div>
+      <div class="toast" id="zoom-toast" role="status">Pinch to zoom, or click the view and then scroll</div>
       <div class="seg scene-switch" role="group" aria-label="Scene">
         <button type="button" id="s-studio" data-scene="studio" aria-pressed="true">Studio</button>
         <button type="button" id="s-room" data-scene="room" aria-pressed="false">On a drawer</button>
@@ -541,9 +564,6 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = false;
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-// let the page scroll over the stage: zoom only on pinch (trackpad sends ctrlKey) or Ctrl/Cmd + wheel
-stage.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); }, { capture: true });
-
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STUDIO_DIRS = { three: [-0.42, 0.26, 0.87], front: [0, 0, 1], side: [-1, 0, 0], back: [0, 0, -1] };
 const ROOM_POSES = {
@@ -580,7 +600,55 @@ function goTo(name, instant) {
 const viewButtons = [...document.querySelectorAll('[data-view]')];
 const pressView = (name) => viewButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
 viewButtons.forEach((b) => b.addEventListener('click', () => { pressView(b.dataset.view); goTo(b.dataset.view); }));
-controls.addEventListener('start', () => { tween = null; pressView(null); });
+controls.addEventListener('start', () => { tween = null; zoomAnim = null; pressView(null); });
+
+// ---- zoom: pinch everywhere, scroll once the view is engaged, +/- buttons ----
+// Touch pinch on phones and tablets is handled by OrbitControls (two-finger dolly).
+let zoomAnim = null, engaged = false, touches = 0, gesturing = false, gScale = 1, toastTimer = 0;
+const camDist = () => camera.position.distanceTo(controls.target);
+const clampDist = (d) => THREE.MathUtils.clamp(d, controls.minDistance, controls.maxDistance);
+function setDist(d) {
+  const off = camera.position.clone().sub(controls.target);
+  camera.position.copy(controls.target).add(off.setLength(clampDist(d)));
+  needs = true;
+}
+function dolly(f) { tween = null; zoomAnim = null; pressView(null); setDist(camDist() * f); }
+function zoomBy(f) {
+  tween = null; pressView(null);
+  const r0 = camDist(), r1 = clampDist(r0 * f);
+  if (reduceMotion) { setDist(r1); return; }
+  zoomAnim = { r0, r1, t0: performance.now(), dur: 260 };
+}
+document.getElementById('z-in').addEventListener('click', () => zoomBy(0.72));
+document.getElementById('z-out').addEventListener('click', () => zoomBy(1 / 0.72));
+const toast = document.getElementById('zoom-toast');
+function showToast() {
+  toast.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('on'), 1800);
+}
+stage.addEventListener('pointerdown', (e) => { engaged = true; if (e.pointerType === 'touch') touches++; }, { capture: true });
+const lift = (e) => { if (e.pointerType === 'touch') touches = Math.max(0, touches - 1); };
+stage.addEventListener('pointerup', lift, { capture: true });
+stage.addEventListener('pointercancel', lift, { capture: true });
+stage.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') engaged = false; });
+stage.addEventListener('wheel', (e) => {
+  e.stopPropagation();                                  // replaces OrbitControls' stepped wheel zoom
+  const pinch = e.ctrlKey || e.metaKey;                 // trackpad pinch arrives as ctrl + wheel (Chrome, Edge, Firefox)
+  if (!pinch && !engaged) { showToast(); return; }      // not engaged yet: let the page scroll
+  e.preventDefault();
+  if (gesturing) return;                                // Safari pinch is handled by the gesture events below
+  const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+  dolly(Math.exp(THREE.MathUtils.clamp(px, -150, 150) * (pinch ? 0.012 : 0.0022)));
+}, { capture: true, passive: false });
+// Safari (macOS trackpad) sends pinch as GestureEvents instead of ctrl + wheel
+stage.addEventListener('gesturestart', (e) => { e.preventDefault(); gesturing = true; gScale = 1; });
+stage.addEventListener('gesturechange', (e) => {
+  e.preventDefault();
+  if (touches) return;                                  // touchscreen pinch: OrbitControls already zooms
+  dolly(gScale / e.scale); gScale = e.scale;
+});
+stage.addEventListener('gestureend', (e) => { e.preventDefault(); gesturing = false; });
 
 const finishButtons = [...document.querySelectorAll('[data-finish]')];
 finishButtons.forEach((b) => b.addEventListener('click', () => {
@@ -646,7 +714,14 @@ renderer.setAnimationLoop((now) => {
     camera.lookAt(controls.target);
     needs = true;
     if (k >= 1) tween = null;
-  } else if (controls.update()) needs = true;
+  } else {
+    if (zoomAnim) {
+      const k = Math.min(1, (now - zoomAnim.t0) / zoomAnim.dur), e = ease(k);
+      setDist(zoomAnim.r0 * Math.pow(zoomAnim.r1 / zoomAnim.r0, e));
+      if (k >= 1) zoomAnim = null;
+    }
+    if (controls.update()) needs = true;
+  }
   if (needs) {
     renderer.render(scene, camera);
     needs = false;
