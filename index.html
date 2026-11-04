@@ -82,7 +82,7 @@ body {
   position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
   font: 400 0.9rem/1.5 var(--f-body); color: var(--muted);
 }
-.hint { position: absolute; top: 16px; left: 14px; pointer-events: none; color: var(--ink); opacity: 0.62; }
+.hint { position: absolute; top: 14px; left: 14px; max-width: calc(100% - 250px); line-height: 1.55; pointer-events: none; color: var(--ink); opacity: 0.62; }
 .scene-switch { position: absolute; top: 10px; right: 12px; }
 .zoom {
   position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
@@ -95,6 +95,8 @@ body {
   display: grid; place-items: center;
 }
 .zoom button:hover { background: var(--line); }
+.stage { touch-action: none; }
+@media (pointer: coarse) { .zoom button { width: 44px; height: 44px; font-size: 1.4rem; } }
 .toast {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
   max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 999px; text-align: center;
@@ -210,7 +212,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; display: flex; fl
   <div class="hero">
     <div class="stage" id="stage" aria-label="Interactive 3D view of the Model 01 handle. Drag to turn it.">
       <div class="stage-status" id="stage-status">Loading the 3D view…</div>
-      <span class="label hint">Drag to turn · pinch or scroll to zoom</span>
+      <span class="label hint">Drag to turn · pinch or scroll to zoom where you point · right-drag or two fingers to move</span>
       <div class="zoom" role="group" aria-label="Zoom">
         <button type="button" id="z-in" aria-label="Zoom in">+</button>
         <button type="button" id="z-out" aria-label="Zoom out">−</button>
@@ -525,10 +527,11 @@ const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 add(box(CW, 740, 460), carcassMat, X, floorY + 450, -250);                                   // carcass
 add(box(CW + 20, 25, 500), lacquer, X, floorY + 832.5, -240);                                // top
 add(box(CW - 60, 80, 420), new THREE.MeshStandardMaterial({ color: 0x3a342e, roughness: 0.7 }), X, floorY + 40, -280);  // plinth
+const roomHandles = [];
 for (let k = 0; k < 3; k++) {
   const y = floorY + 817 - FH / 2 - k * (FH + GAP);
   add(box(CW - 2 * GAP, FH, 20), lacquer, X, y, -10);
-  const h = makeHandle(); h.position.set(0, y - c.y, 0); room.add(h);
+  const h = makeHandle(); h.position.set(0, y - c.y, 0); room.add(h); roomHandles.push(h);
 }
 const plaster = new THREE.MeshStandardMaterial({ color: 0xdcd3c5, roughness: 0.95 });
 add(new THREE.PlaneGeometry(8000, 3200), plaster, X, floorY + 1600, -500, false);           // wall
@@ -561,7 +564,8 @@ function placeSun(p, t, half, near, far) {
 // ---- camera, controls, views ----
 const camera = new THREE.PerspectiveCamera(28, 1, 1, 3000);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enablePan = false;
+controls.enablePan = true;              // right-drag or Shift-drag moves the view
+controls.screenSpacePanning = true;
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -603,8 +607,7 @@ viewButtons.forEach((b) => b.addEventListener('click', () => { pressView(b.datas
 controls.addEventListener('start', () => { tween = null; zoomAnim = null; pressView(null); });
 
 // ---- zoom: pinch everywhere, scroll once the view is engaged, +/- buttons ----
-// Touch pinch on phones and tablets is handled by OrbitControls (two-finger dolly).
-let zoomAnim = null, engaged = false, touches = 0, gesturing = false, gScale = 1, toastTimer = 0;
+let zoomAnim = null, engaged = false, touchCount = 0, pinchD = 0, gesturing = false, gScale = 1, toastTimer = 0;
 const camDist = () => camera.position.distanceTo(controls.target);
 const clampDist = (d) => THREE.MathUtils.clamp(d, controls.minDistance, controls.maxDistance);
 function setDist(d) {
@@ -612,7 +615,56 @@ function setDist(d) {
   camera.position.copy(controls.target).add(off.setLength(clampDist(d)));
   needs = true;
 }
-function dolly(f) { tween = null; zoomAnim = null; pressView(null); setDist(camDist() * f); }
+// keep the orbit centre inside the scene so the view can't drift away
+const BOUNDS = {
+  studio: new THREE.Box3(V3(c.x - 70, c.y - 70, c.z - 40), V3(c.x + 70, c.y + 70, c.z + 40)),
+  room: new THREE.Box3(V3(X - 1300, floorY + 40, -480), V3(X + 1300, floorY + 1900, 500)),
+};
+function clampTarget() {
+  const t = controls.target, d = t.clone().clamp(BOUNDS[mode].min, BOUNDS[mode].max).sub(t);
+  if (d.lengthSq() > 0) { t.add(d); camera.position.add(d); }
+}
+// the point in the scene under the pointer (zoom heads there, like a map)
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pointUnder(clientX, clientY) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  camera.updateMatrixWorld();
+  ray.setFromCamera(ndc, camera);
+  const pick = mode === 'studio' ? studio.children : room.children.filter((o) => !roomHandles.includes(o));
+  const hit = ray.intersectObjects(pick.filter((o) => o.visible), false)[0];
+  if (hit) return hit.point.clone();
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(V3(0, 0, 0)), controls.target);
+  return ray.ray.intersectPlane(plane, V3(0, 0, 0)) || controls.target.clone();
+}
+// scale camera and orbit centre about P: P stays under the fingers / cursor
+function zoomAbout(P, f) {
+  tween = null; zoomAnim = null; pressView(null);
+  const d0 = camDist(), d1 = clampDist(d0 * f);
+  if (!(d0 > 0)) return;
+  const k = d1 / d0;
+  camera.position.sub(P).multiplyScalar(k).add(P);
+  controls.target.sub(P).multiplyScalar(k).add(P);
+  clampTarget();
+  needs = true;
+}
+// slide the view in the screen plane by a pixel offset
+function panBy(dx, dy) {
+  camera.updateMatrixWorld();
+  const perPx = 2 * camDist() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / renderer.domElement.clientHeight;
+  const move = V3(0, 0, 0).setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(-dx * perPx)
+    .add(V3(0, 0, 0).setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(dy * perPx));
+  camera.position.add(move); controls.target.add(move);
+  clampTarget();
+  needs = true;
+}
+let anchor = null, anchorAt = 0, anchorXY = [0, 0];
+function anchorFor(x, y) {          // re-pick only when the pointer moved or after a pause
+  const now = performance.now();
+  if (!anchor || now - anchorAt > 250 || Math.hypot(x - anchorXY[0], y - anchorXY[1]) > 6) anchor = pointUnder(x, y);
+  anchorAt = now; anchorXY = [x, y];
+  return anchor;
+}
 function zoomBy(f) {
   tween = null; pressView(null);
   const r0 = camDist(), r1 = clampDist(r0 * f);
@@ -627,11 +679,37 @@ function showToast() {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('on'), 1800);
 }
-stage.addEventListener('pointerdown', (e) => { engaged = true; if (e.pointerType === 'touch') touches++; }, { capture: true });
-const lift = (e) => { if (e.pointerType === 'touch') touches = Math.max(0, touches - 1); };
-stage.addEventListener('pointerup', lift, { capture: true });
-stage.addEventListener('pointercancel', lift, { capture: true });
+stage.addEventListener('pointerdown', () => { engaged = true; }, { capture: true });
 stage.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') engaged = false; });
+// Two-finger pinch on phones and tablets: own handler on plain touch events, which every mobile
+// browser and in-app web view delivers. OrbitControls keeps one-finger turning only.
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: null };
+const fingerGap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+const fingerMid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+let pinchMid = null, pinchAnchor = null;
+function startPinch(t) {
+  pinchD = fingerGap(t); pinchMid = fingerMid(t); pinchAnchor = pointUnder(...pinchMid);
+  tween = null; zoomAnim = null; pressView(null);
+}
+stage.addEventListener('touchstart', (e) => {
+  touchCount = e.touches.length;
+  if (touchCount === 2) startPinch(e.touches);
+}, { passive: true, capture: true });
+stage.addEventListener('touchmove', (e) => {
+  if (e.touches.length < 2) return;
+  e.preventDefault();                                   // no page zoom or scroll while pinching the model
+  if (!pinchD) { startPinch(e.touches); return; }
+  const d = fingerGap(e.touches), m = fingerMid(e.touches);
+  if (d > 0) {
+    zoomAbout(pinchAnchor, pinchD / d);                 // spread fingers: zoom in towards the spot between them
+    panBy(m[0] - pinchMid[0], m[1] - pinchMid[1]);      // move both fingers: slide the view
+    pinchAnchor = pointUnder(...m);
+    pinchD = d; pinchMid = m;
+  }
+}, { passive: false, capture: true });
+const touchEnd = (e) => { touchCount = e.touches.length; if (touchCount < 2) pinchD = 0; };
+stage.addEventListener('touchend', touchEnd, { capture: true });
+stage.addEventListener('touchcancel', touchEnd, { capture: true });
 stage.addEventListener('wheel', (e) => {
   e.stopPropagation();                                  // replaces OrbitControls' stepped wheel zoom
   const pinch = e.ctrlKey || e.metaKey;                 // trackpad pinch arrives as ctrl + wheel (Chrome, Edge, Firefox)
@@ -639,14 +717,14 @@ stage.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (gesturing) return;                                // Safari pinch is handled by the gesture events below
   const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-  dolly(Math.exp(THREE.MathUtils.clamp(px, -150, 150) * (pinch ? 0.012 : 0.0022)));
+  zoomAbout(anchorFor(e.clientX, e.clientY), Math.exp(THREE.MathUtils.clamp(px, -150, 150) * (pinch ? 0.012 : 0.0022)));
 }, { capture: true, passive: false });
 // Safari (macOS trackpad) sends pinch as GestureEvents instead of ctrl + wheel
 stage.addEventListener('gesturestart', (e) => { e.preventDefault(); gesturing = true; gScale = 1; });
 stage.addEventListener('gesturechange', (e) => {
   e.preventDefault();
-  if (touches) return;                                  // touchscreen pinch: OrbitControls already zooms
-  dolly(gScale / e.scale); gScale = e.scale;
+  if (touchCount) return;                               // touchscreen pinch: handled by the touch handler above
+  zoomAbout(anchorFor(e.clientX, e.clientY), gScale / e.scale); gScale = e.scale;
 });
 stage.addEventListener('gestureend', (e) => { e.preventDefault(); gesturing = false; });
 
@@ -720,7 +798,7 @@ renderer.setAnimationLoop((now) => {
       setDist(zoomAnim.r0 * Math.pow(zoomAnim.r1 / zoomAnim.r0, e));
       if (k >= 1) zoomAnim = null;
     }
-    if (controls.update()) needs = true;
+    if (controls.update()) { clampTarget(); needs = true; }
   }
   if (needs) {
     renderer.render(scene, camera);
