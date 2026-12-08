@@ -24,7 +24,7 @@ try {
   --stage-hi: #FBF9F5;
   --stage-lo: #D4CCC0;
   --accent: #7A5B22;
-  --chip: rgba(244, 241, 236, 0.84);
+  --chip: rgba(244, 241, 236, 0.94);
   --sw-chrome: linear-gradient(135deg, #F7F9FB 0%, #9EA6AF 45%, #FFFFFF 55%, #6F7780 100%);
   --sw-brass: linear-gradient(135deg, #F3DFAE 0%, #B48A3E 45%, #F6E3B6 55%, #8A6524 100%);
   --sw-bronze: linear-gradient(135deg, #C79F81 0%, #7C583C 48%, #D9B699 58%, #573B25 100%);
@@ -40,13 +40,13 @@ try {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: #151311; --surface: #1D1B18; --ink: #EDE9E2; --muted: #A49E95; --line: #322E29;
-    --stage-hi: #38342E; --stage-lo: #0E0D0B; --accent: #D6B470; --chip: rgba(29, 27, 24, 0.84);
+    --stage-hi: #38342E; --stage-lo: #0E0D0B; --accent: #D6B470; --chip: rgba(26, 24, 21, 0.92);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --paper: #151311; --surface: #1D1B18; --ink: #EDE9E2; --muted: #A49E95; --line: #322E29;
-  --stage-hi: #38342E; --stage-lo: #0E0D0B; --accent: #D6B470; --chip: rgba(29, 27, 24, 0.84);
+  --stage-hi: #38342E; --stage-lo: #0E0D0B; --accent: #D6B470; --chip: rgba(26, 24, 21, 0.92);
   color-scheme: dark;
 }
 [hidden] { display: none !important; }
@@ -128,7 +128,7 @@ body {
 .hero { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(24px, 3.5vw, 48px); align-items: start; }
 .stage {
   position: relative; aspect-ratio: 4 / 3.5; max-width: 100%; border-radius: 6px; overflow: hidden;
-  background: radial-gradient(110% 85% at 42% 18%, var(--stage-hi) 0%, var(--stage-lo) 100%);
+  background: var(--stage-lo);
   touch-action: none;
 }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
@@ -141,7 +141,8 @@ body {
 .zoom {
   position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   display: grid; gap: 2px; padding: 3px; border-radius: 999px;
-  background: var(--chip); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line);
+  background: var(--chip); border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
 }
 .zoom button {
   appearance: none; border: 0; background: transparent; color: var(--ink); cursor: pointer;
@@ -162,13 +163,21 @@ body {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
 }
 .bar-right { display: flex; flex-wrap: wrap; gap: 6px; }
-.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--chip); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line); }
+.seg {
+  display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px;
+  background: var(--chip); border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
 .seg button, .toggle {
   appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
   font: 500 0.8rem/1 var(--f-body); letter-spacing: 0.02em; padding: 8px 12px; border-radius: 999px;
 }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.toggle { background: var(--chip); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: inline-flex; gap: 7px; align-items: center; }
+.toggle {
+  background: var(--chip); border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  display: inline-flex; gap: 7px; align-items: center;
+}
 .toggle .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); }
 .toggle[aria-pressed="true"] { color: var(--ink); }
 .toggle[aria-pressed="true"] .dot { background: var(--accent); border-color: var(--accent); }
@@ -404,7 +413,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; display: flex; fl
 </div>
 
 <script type="module">
-const MODELS = {"01":{"num":"01","name":"Intertwined Links","role":"Cabinet handle","docKind":"Sculptural cabinet handle","thumbUrl":"thumbs/model01.webp","meshUrl":"meshes/model01.bin.gz","meta":{"nv":61043,"ni":359994,"idx32":false,"scale":0.0011183952303369963,"offset":[11.4673,6.4865,15.8911],"bmin":[-17.047,-29.86,0.0],"bmax":[39.981,42.834,31.782],"ao":true},"lead":"Two solid chain links, hooked through each other and joined into a single piece. Mirror-polished all over and fixed with one screw you never see.","specs":[["Overall size","57.0 \u00d7 72.7 \u00d7 31.8 mm"],["Links","2 identical, 60.2 \u00d7 36.2 mm"],["Wire","\u00d8 10.6 mm, solid round"],["Material","Solid cast brass"],["Weight","approx. 200 g"],["Finger space","7.0 mm behind the links"],["Fixing","1 concealed M4 screw"]],"designSub":"Two links, one piece","designParas":["Each link is flat, like a link from a real chain, and both are exactly the same size. They pass through each other at an angle: the upper link runs in front of the lower one on the left and behind it on the right.","The links only meet at two small points, so they read as two separate links while forming one rigid handle. The four openings between them stay clear, and light passes through the middle of the handle."],"dimsFw":"89.10","dimsSw":"55.80","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-33.05 -55.83 89.10 101.70\" role=\"img\" aria-label=\"Front view: 57.0 mm wide, 72.7 mm tall; screw axis 17.0 mm from the left edge and 42.8 mm from the top.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model01_front.webp\" x=\"-17.047\" y=\"-42.834\" width=\"57.100\" height=\"72.700\"/>\n<line class=\"ext\" x1=\"-17.05\" y1=\"-42.83\" x2=\"-17.05\" y2=\"-51.03\"/>\n<line class=\"ext\" x1=\"39.98\" y1=\"-42.83\" x2=\"39.98\" y2=\"-51.03\"/>\n<line class=\"dimln\" x1=\"-17.05\" y1=\"-49.83\" x2=\"39.98\" y2=\"-49.83\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"11.47\" y=\"-51.13\" text-anchor=\"middle\">57.0</text>\n<line class=\"ext\" x1=\"-17.05\" y1=\"-42.83\" x2=\"-25.25\" y2=\"-42.83\"/>\n<line class=\"ext\" x1=\"-17.05\" y1=\"29.86\" x2=\"-25.25\" y2=\"29.86\"/>\n<line class=\"dimln\" x1=\"-24.05\" y1=\"-42.83\" x2=\"-24.05\" y2=\"29.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-25.35\" y=\"-6.49\" text-anchor=\"middle\" transform=\"rotate(-90 -25.35 -6.49)\">72.7</text>\n<line class=\"ext\" x1=\"-17.05\" y1=\"29.86\" x2=\"-17.05\" y2=\"39.06\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"29.86\" x2=\"0.00\" y2=\"39.06\"/>\n<line class=\"dimln\" x1=\"-17.05\" y1=\"37.86\" x2=\"0.00\" y2=\"37.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-18.65\" y=\"38.96\" text-anchor=\"end\">17.0</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"29.86\" x2=\"0.00\" y2=\"39.06\"/>\n<line class=\"ext\" x1=\"39.98\" y1=\"29.86\" x2=\"39.98\" y2=\"39.06\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"37.86\" x2=\"39.98\" y2=\"37.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"19.99\" y=\"36.56\" text-anchor=\"middle\">40.0</text>\n<line class=\"ext\" x1=\"39.98\" y1=\"-42.83\" x2=\"49.18\" y2=\"-42.83\"/>\n<line class=\"ext\" x1=\"39.98\" y1=\"0.00\" x2=\"49.18\" y2=\"0.00\"/>\n<line class=\"dimln\" x1=\"47.98\" y1=\"-42.83\" x2=\"47.98\" y2=\"0.00\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"46.68\" y=\"-21.42\" text-anchor=\"middle\" transform=\"rotate(-90 46.68 -21.42)\">42.8</text>\n<line class=\"ext\" x1=\"39.98\" y1=\"0.00\" x2=\"49.18\" y2=\"0.00\"/>\n<line class=\"ext\" x1=\"39.98\" y1=\"29.86\" x2=\"49.18\" y2=\"29.86\"/>\n<line class=\"dimln\" x1=\"47.98\" y1=\"0.00\" x2=\"47.98\" y2=\"29.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"46.68\" y=\"14.93\" text-anchor=\"middle\" transform=\"rotate(-90 46.68 14.93)\">29.9</text>\n<line class=\"axis\" x1=\"-9\" y1=\"0\" x2=\"9\" y2=\"0\"/><line class=\"axis\" x1=\"0\" y1=\"-9\" x2=\"0\" y2=\"9\"/>\n<circle class=\"axis-c\" cx=\"0\" cy=\"0\" r=\"2.25\"/>\n<text class=\"tag\" x=\"2.8\" y=\"-2.6\">screw</text>\n</svg><figcaption>Front. The dashed cross marks the screw position.</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -55.83 55.80 101.70\" role=\"img\" aria-label=\"Side view: projects 31.8 mm from the door, 7.0 mm finger clearance, stem diameter 10 mm.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-48.83\" width=\"9\" height=\"84.70\"/>\n<text class=\"note\" x=\"-4.50\" y=\"34.07\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model01_side.webp\" x=\"0.000\" y=\"-42.834\" width=\"31.800\" height=\"72.700\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-42.83\" x2=\"0.00\" y2=\"-51.03\"/>\n<line class=\"ext\" x1=\"31.78\" y1=\"-42.83\" x2=\"31.78\" y2=\"-51.03\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-49.83\" x2=\"31.78\" y2=\"-49.83\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"15.89\" y=\"-51.13\" text-anchor=\"middle\">31.8</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"29.86\" x2=\"0.00\" y2=\"39.06\"/>\n<line class=\"ext\" x1=\"7.00\" y1=\"29.86\" x2=\"7.00\" y2=\"39.06\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"37.86\" x2=\"7.00\" y2=\"37.86\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"8.60\" y=\"38.96\">7.0</text>\n</svg><figcaption>Side, door on the left.</figcaption></figure>","fixingSub":"One screw from inside the door","fixingSteps":["Mark the screw point on the door. It is not in the middle of the handle: it sits <span class=\"num\">17.0 mm</span> from the left edge and <span class=\"num\">42.8 mm</span> from the top, as shown in the front drawing.","Drill a <span class=\"num\">\u00d8 4.5 mm</span> hole through the door at that point.","Fix the handle from the inside with an M4 machine screw. The thread in the handle is <span class=\"num\">10 mm</span> deep, so choose a screw that is the door thickness plus <span class=\"num\">8 mm</span>."]},"02":{"num":"02","name":"The Knot","role":"Trefoil knob","docKind":"Sculptural cabinet knob","thumbUrl":"thumbs/model02.webp","meshUrl":"meshes/model02.bin.gz","meta":{"nv":26101,"ni":144000,"idx32":false,"scale":0.0008620770717504727,"offset":[4.3618,15.002,18.1999],"bmin":[-23.66,-12.637,0.0],"bmax":[32.374,42.641,36.398],"ao":true},"lead":"A single continuous trefoil knot cast from the exact same solid round wire as Model 01. Three intertwined passes frame an open centre, held flush with one concealed screw and an anti-rotation pin.","specs":[["Overall size","56.0 \u00d7 55.3 \u00d7 36.4 mm"],["Form","Continuous 3-lobe trefoil"],["Wire","\u00d8 10.6 mm, solid round"],["Material","Solid cast brass"],["Weight","approx. 190 g"],["Finger space","7.0 mm behind the knot"],["Fixing","1 M4 screw + \u00d8 3 mm pin"]],"designSub":"One continuous line, three crossings","designParas":["Built from the same \u00d8 10.6 mm round brass section as Model 01 so both handles can live side by side in the same room. A single unbroken loop weaves over and under itself three times before closing seamlessly.","The three crossings kiss gently and fuse into one rigid casting, keeping the central triangle and outer lobe windows open so the cabinet finish and ambient light show straight through."],"dimsFw":"87.03","dimsSw":"60.40","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-38.66 -55.64 87.03 84.28\" role=\"img\" aria-label=\"Front view: 56.0 mm wide, 55.3 mm tall; M4 screw 23.7 mm from left and 42.6 mm from top, pin 24.5 mm right and 21.1 mm up.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model02_front.webp\" x=\"-23.656\" y=\"-42.648\" width=\"56.100\" height=\"55.300\"/>\n<line class=\"ext\" x1=\"-23.66\" y1=\"-42.64\" x2=\"-23.66\" y2=\"-50.84\"/>\n<line class=\"ext\" x1=\"32.37\" y1=\"-42.64\" x2=\"32.37\" y2=\"-50.84\"/>\n<line class=\"dimln\" x1=\"-23.66\" y1=\"-49.64\" x2=\"32.37\" y2=\"-49.64\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"4.36\" y=\"-50.94\" text-anchor=\"middle\">56.0</text>\n<line class=\"ext\" x1=\"-23.66\" y1=\"-42.64\" x2=\"-31.86\" y2=\"-42.64\"/>\n<line class=\"ext\" x1=\"-23.66\" y1=\"12.64\" x2=\"-31.86\" y2=\"12.64\"/>\n<line class=\"dimln\" x1=\"-30.66\" y1=\"-42.64\" x2=\"-30.66\" y2=\"12.64\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-31.96\" y=\"-15.00\" text-anchor=\"middle\" transform=\"rotate(-90 -31.96 -15.00)\">55.3</text>\n<line class=\"ext\" x1=\"-23.66\" y1=\"12.64\" x2=\"-23.66\" y2=\"21.84\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"12.64\" x2=\"0.00\" y2=\"21.84\"/>\n<line class=\"dimln\" x1=\"-23.66\" y1=\"20.64\" x2=\"0.00\" y2=\"20.64\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-11.83\" y=\"23.74\" text-anchor=\"middle\">23.7</text>\n<line class=\"ext\" x1=\"32.37\" y1=\"-42.64\" x2=\"41.57\" y2=\"-42.64\"/>\n<line class=\"ext\" x1=\"32.37\" y1=\"0.00\" x2=\"41.57\" y2=\"0.00\"/>\n<line class=\"dimln\" x1=\"40.37\" y1=\"-42.64\" x2=\"40.37\" y2=\"0.00\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"43.37\" y=\"-21.32\" text-anchor=\"middle\" transform=\"rotate(-90 43.37 -21.32)\">42.6</text>\n<line class=\"axis\" x1=\"-8\" y1=\"0\" x2=\"8\" y2=\"0\"/><line class=\"axis\" x1=\"0\" y1=\"-8\" x2=\"0\" y2=\"8\"/>\n<circle class=\"axis-c\" cx=\"0\" cy=\"0\" r=\"2.2\"/>\n<text class=\"tag\" x=\"2.8\" y=\"-2.6\">M4</text>\n<line class=\"axis\" x1=\"18.51\" y1=\"-21.15\" x2=\"30.51\" y2=\"-21.15\"/><line class=\"axis\" x1=\"24.51\" y1=\"-27.15\" x2=\"24.51\" y2=\"-15.15\"/>\n<circle class=\"axis-c\" cx=\"24.51\" cy=\"-21.15\" r=\"1.5\"/>\n<text class=\"tag\" x=\"26.91\" y=\"-23.35\">pin</text>\n</svg><figcaption>Front. Dashed crosses mark the M4 screw and \u00d8 3 mm locator pin.</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -55.64 60.40 84.28\" role=\"img\" aria-label=\"Side view: projects 36.4 mm from the door, 7.0 mm finger clearance.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-48.64\" width=\"9\" height=\"67.28\"/>\n<text class=\"note\" x=\"-4.50\" y=\"-44.84\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model02_side.webp\" x=\"0.000\" y=\"-42.648\" width=\"36.400\" height=\"55.300\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-42.64\" x2=\"0.00\" y2=\"-50.84\"/>\n<line class=\"ext\" x1=\"36.40\" y1=\"-42.64\" x2=\"36.40\" y2=\"-50.84\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-49.64\" x2=\"36.40\" y2=\"-49.64\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"18.20\" y=\"-50.94\" text-anchor=\"middle\">36.4</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"12.64\" x2=\"0.00\" y2=\"21.84\"/>\n<line class=\"ext\" x1=\"7.00\" y1=\"12.64\" x2=\"7.00\" y2=\"21.84\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"20.64\" x2=\"7.00\" y2=\"20.64\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"3.50\" y=\"23.74\" text-anchor=\"middle\">7.0</text>\n</svg><figcaption>Side, door on the left.</figcaption></figure>","fixingSub":"Concealed M4 screw and locator pin","fixingSteps":["Mark the main M4 screw axis (<span class=\"num\">23.7 mm</span> from left, <span class=\"num\">42.6 mm</span> from top) and the locator pin (<span class=\"num\">24.5 mm</span> right, <span class=\"num\">21.1 mm</span> up).","Drill a <span class=\"num\">\u00d8 4.5 mm</span> through-hole for the M4 screw and a shallow <span class=\"num\">\u00d8 3.2 mm</span> blind pocket (<span class=\"num\">4 mm</span> deep) on the front face for the dowel pin.","Seat the stainless dowel pin into the handle, press flush against the door, and tighten from inside with an M4 screw (door thickness plus <span class=\"num\">8 mm</span>)."]},"03":{"num":"03","name":"The Double Helix","role":"128 mm pull","docKind":"Sculptural drawer pull","thumbUrl":"thumbs/model03.webp","meshUrl":"meshes/model03.bin.gz","meta":{"nv":26398,"ni":144000,"idx32":false,"scale":0.002399681821843795,"offset":[-0.0023,-0.0044,19.2247],"bmin":[-77.993,-11.999,0.0],"bmax":[77.994,12.0,38.445],"ao":true},"lead":"Two solid round brass strands braiding through a full 540-degree double helix and looping smoothly at both ends. Cast as one continuous hollow-core braid on standard 128 mm centres.","specs":[["Overall size","156.0 \u00d7 24.0 \u00d7 38.4 mm"],["Braid","1.5-turn closed double helix"],["Strands","\u00d8 8.4 mm solid round"],["Material","Solid cast brass"],["Weight","approx. 183 g"],["Finger space","14.0 mm behind central braid"],["Fixing","2 concealed M4 (128 mm pitch)"]],"designSub":"Cast open braid, zero seams","designParas":["Designed expressly for lost-wax investment casting and 5-axis finishing. Two \u00d8 8.4 mm strands weave through three open almond-shaped windows across the span before turning gracefully around cantilevered loops at each end.","Because light passes directly between the front and rear strands, every angle throws bright opposing reflections across the braid while both \u00d8 10 mm M4 standoffs hide cleanly behind the rear strand."],"dimsFw":"181.99","dimsSw":"62.45","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-93.99 -27.00 181.99 55.00\" role=\"img\" aria-label=\"Front view: 156.0 mm wide, 24.0 mm tall; twin M4 screws on standard 128.0 mm centres.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model03_front.webp\" x=\"-77.992\" y=\"-11.995\" width=\"156.000\" height=\"24.000\"/>\n<line class=\"ext\" x1=\"-77.99\" y1=\"-12.00\" x2=\"-77.99\" y2=\"-21.70\"/>\n<line class=\"ext\" x1=\"77.99\" y1=\"-12.00\" x2=\"77.99\" y2=\"-21.70\"/>\n<line class=\"dimln\" x1=\"-77.99\" y1=\"-20.50\" x2=\"77.99\" y2=\"-20.50\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"0.00\" y=\"-21.80\" text-anchor=\"middle\">156.0</text>\n<line class=\"ext\" x1=\"-64.00\" y1=\"12.00\" x2=\"-64.00\" y2=\"21.70\"/>\n<line class=\"ext\" x1=\"64.00\" y1=\"12.00\" x2=\"64.00\" y2=\"21.70\"/>\n<line class=\"dimln\" x1=\"-64.00\" y1=\"20.50\" x2=\"64.00\" y2=\"20.50\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"0.00\" y=\"23.60\" text-anchor=\"middle\">128.0</text>\n<line class=\"ext\" x1=\"-77.99\" y1=\"-12.00\" x2=\"-86.69\" y2=\"-12.00\"/>\n<line class=\"ext\" x1=\"-77.99\" y1=\"12.00\" x2=\"-86.69\" y2=\"12.00\"/>\n<line class=\"dimln\" x1=\"-85.49\" y1=\"-12.00\" x2=\"-85.49\" y2=\"12.00\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-86.79\" y=\"-0.00\" text-anchor=\"middle\" transform=\"rotate(-90 -86.79 -0.00)\">24.0</text>\n<line class=\"axis\" x1=\"-70.0\" y1=\"0\" x2=\"-58.0\" y2=\"0\"/><line class=\"axis\" x1=\"-64.0\" y1=\"-6\" x2=\"-64.0\" y2=\"6\"/>\n<circle class=\"axis-c\" cx=\"-64.0\" cy=\"0\" r=\"2.0\"/>\n<line class=\"axis\" x1=\"58.0\" y1=\"0\" x2=\"70.0\" y2=\"0\"/><line class=\"axis\" x1=\"64.0\" y1=\"-6\" x2=\"64.0\" y2=\"6\"/>\n<circle class=\"axis-c\" cx=\"64.0\" cy=\"0\" r=\"2.0\"/>\n<text class=\"tag\" x=\"-64.0\" y=\"-3.2\" text-anchor=\"middle\">M4</text>\n<text class=\"tag\" x=\"64.0\" y=\"-3.2\" text-anchor=\"middle\">M4</text>\n</svg><figcaption>Front. Twin concealed M4 screws on standard 128.0 mm centres (level on Y = 0).</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -27.00 62.45 55.00\" role=\"img\" aria-label=\"Side view: projects 38.4 mm from the door, 14.0 mm finger clearance.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-18.00\" width=\"9\" height=\"36.00\"/>\n<text class=\"note\" x=\"-4.50\" y=\"-14.20\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model03_side.webp\" x=\"0.000\" y=\"-11.995\" width=\"38.500\" height=\"24.000\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-12.00\" x2=\"0.00\" y2=\"-21.70\"/>\n<line class=\"ext\" x1=\"38.45\" y1=\"-12.00\" x2=\"38.45\" y2=\"-21.70\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-20.50\" x2=\"38.45\" y2=\"-20.50\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"19.22\" y=\"-21.80\" text-anchor=\"middle\">38.4</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"12.00\" x2=\"0.00\" y2=\"21.70\"/>\n<line class=\"ext\" x1=\"14.00\" y1=\"12.00\" x2=\"14.00\" y2=\"21.70\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"20.50\" x2=\"14.00\" y2=\"20.50\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"7.00\" y=\"23.60\" text-anchor=\"middle\">14.0</text>\n</svg><figcaption>Side, door on the left. 14.0 mm behind the central braid.</figcaption></figure>","fixingSub":"Standard 128 mm twin concealed screws","fixingSteps":["Mark two horizontal centres <span class=\"num\">128.0 mm</span> apart (<span class=\"num\">14.0 mm</span> in from each outer loop, centred vertically on the handle axis).","Drill two <span class=\"num\">\u00d8 4.5 mm</span> through-holes at those marks.","Fix from inside the drawer front with two M4 machine screws. Each standoff holds <span class=\"num\">10 mm</span> of thread (choose door thickness plus <span class=\"num\">8 mm</span>)."]},"04":{"num":"04","name":"The M\u00f6bius","role":"M\u00f6bius knob","docKind":"Sculptural cabinet knob","thumbUrl":"thumbs/model04.webp","meshUrl":"meshes/model04.bin.gz","meta":{"nv":26025,"ni":144000,"idx32":false,"scale":0.0009135161538970199,"offset":[3.8123,21.1748,16.45],"bmin":[-25.532,-8.514,0.0],"bmax":[33.156,50.864,32.9],"ao":true},"lead":"A true single-sided M\u00f6bius loop in solid brass: one pillowed ribbon that turns 180 degrees as it circles an open window, leaning gently forward at the crown to meet your fingers.","specs":[["Overall size","58.7 \u00d7 59.4 \u00d7 32.9 mm"],["Topology","Single-sided 180\u00b0 M\u00f6bius band"],["Section","16.4 \u00d7 8.0 mm, pillowed"],["Material","Solid cast brass"],["Weight","approx. 138 g"],["Finger space","9.2 mm behind crown"],["Fixing","1 M4 screw + \u00d8 3 mm pin"]],"designSub":"One surface, infinite reflection","designParas":["At the lower mount, the wide 16.4 mm face lies flat parallel to the cabinet door, concealing the M4 stem cleanly. As the band sweeps upward, it rotates continuously through a full half-twist.","By the upper crown, the band stands blade-on and arches forward to create an effortless fingertip catch while drawing a single unbroken specular ribbon around the entire loop."],"dimsFw":"89.69","dimsSw":"56.90","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-40.53 -63.86 89.69 88.38\" role=\"img\" aria-label=\"Front view: 58.7 mm wide, 59.4 mm tall; M4 screw 25.5 mm from left and 50.9 mm from top, pin 23.5 mm right and 11.0 mm up.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model04_front.webp\" x=\"-25.531\" y=\"-50.864\" width=\"58.700\" height=\"59.400\"/>\n<line class=\"ext\" x1=\"-25.53\" y1=\"-50.86\" x2=\"-25.53\" y2=\"-59.06\"/>\n<line class=\"ext\" x1=\"33.16\" y1=\"-50.86\" x2=\"33.16\" y2=\"-59.06\"/>\n<line class=\"dimln\" x1=\"-25.53\" y1=\"-57.86\" x2=\"33.16\" y2=\"-57.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"3.81\" y=\"-59.16\" text-anchor=\"middle\">58.7</text>\n<line class=\"ext\" x1=\"-25.53\" y1=\"-50.86\" x2=\"-33.73\" y2=\"-50.86\"/>\n<line class=\"ext\" x1=\"-25.53\" y1=\"8.51\" x2=\"-33.73\" y2=\"8.51\"/>\n<line class=\"dimln\" x1=\"-32.53\" y1=\"-50.86\" x2=\"-32.53\" y2=\"8.51\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-33.83\" y=\"-21.17\" text-anchor=\"middle\" transform=\"rotate(-90 -33.83 -21.17)\">59.4</text>\n<line class=\"ext\" x1=\"-25.53\" y1=\"8.51\" x2=\"-25.53\" y2=\"17.71\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"8.51\" x2=\"0.00\" y2=\"17.71\"/>\n<line class=\"dimln\" x1=\"-25.53\" y1=\"16.51\" x2=\"0.00\" y2=\"16.51\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-12.77\" y=\"19.61\" text-anchor=\"middle\">25.5</text>\n<line class=\"ext\" x1=\"33.16\" y1=\"-50.86\" x2=\"42.36\" y2=\"-50.86\"/>\n<line class=\"ext\" x1=\"33.16\" y1=\"0.00\" x2=\"42.36\" y2=\"0.00\"/>\n<line class=\"dimln\" x1=\"41.16\" y1=\"-50.86\" x2=\"41.16\" y2=\"0.00\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"44.16\" y=\"-25.43\" text-anchor=\"middle\" transform=\"rotate(-90 44.16 -25.43)\">50.9</text>\n<line class=\"axis\" x1=\"-8\" y1=\"0\" x2=\"8\" y2=\"0\"/><line class=\"axis\" x1=\"0\" y1=\"-8\" x2=\"0\" y2=\"8\"/>\n<circle class=\"axis-c\" cx=\"0\" cy=\"0\" r=\"2.2\"/>\n<text class=\"tag\" x=\"2.8\" y=\"-2.6\">M4</text>\n<line class=\"axis\" x1=\"17.47\" y1=\"-11.00\" x2=\"29.47\" y2=\"-11.00\"/><line class=\"axis\" x1=\"23.47\" y1=\"-17.00\" x2=\"23.47\" y2=\"-5.00\"/>\n<circle class=\"axis-c\" cx=\"23.47\" cy=\"-11.00\" r=\"1.5\"/>\n<text class=\"tag\" x=\"25.87\" y=\"-13.20\">pin</text>\n</svg><figcaption>Front. Dashed crosses mark the M4 screw and \u00d8 3 mm locator pin.</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -63.86 56.90 88.38\" role=\"img\" aria-label=\"Side view: projects 32.9 mm from the door, 9.2 mm finger clearance.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-56.86\" width=\"9\" height=\"71.38\"/>\n<text class=\"note\" x=\"-4.50\" y=\"-53.06\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model04_side.webp\" x=\"0.000\" y=\"-50.864\" width=\"32.900\" height=\"59.400\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-50.86\" x2=\"0.00\" y2=\"-59.06\"/>\n<line class=\"ext\" x1=\"32.90\" y1=\"-50.86\" x2=\"32.90\" y2=\"-59.06\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-57.86\" x2=\"32.90\" y2=\"-57.86\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"16.45\" y=\"-59.16\" text-anchor=\"middle\">32.9</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"8.51\" x2=\"0.00\" y2=\"17.71\"/>\n<line class=\"ext\" x1=\"9.20\" y1=\"8.51\" x2=\"9.20\" y2=\"17.71\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"16.51\" x2=\"9.20\" y2=\"16.51\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"4.60\" y=\"19.61\" text-anchor=\"middle\">9.2</text>\n</svg><figcaption>Side, door on the left.</figcaption></figure>","fixingSub":"Concealed M4 screw and locator pin","fixingSteps":["Mark the main M4 screw axis (<span class=\"num\">25.5 mm</span> from left, <span class=\"num\">50.9 mm</span> from top) and the anti-rotation pin (<span class=\"num\">23.5 mm</span> right, <span class=\"num\">11.0 mm</span> up).","Drill a <span class=\"num\">\u00d8 4.5 mm</span> through-hole for the M4 screw and a <span class=\"num\">\u00d8 3.2 mm</span> blind pocket (<span class=\"num\">4 mm</span> deep) for the locator pin.","Insert the dowel pin, seat the handle flush against the door, and fasten from inside with an M4 screw (door thickness plus <span class=\"num\">8 mm</span>)."]},"05":{"num":"05","name":"The Crest","role":"96 mm wave pull","docKind":"Sculptural wave drawer pull","thumbUrl":"thumbs/model05.webp","meshUrl":"meshes/model05.bin.gz","meta":{"nv":26375,"ni":144000,"idx32":false,"scale":0.0022364601541147466,"offset":[0.9382,-0.7697,18.6469],"bmin":[-71.747,-25.692,0.0],"bmax":[73.623,24.15,37.292],"ao":true},"lead":"An asymmetric organic wave that swells from tapered droplet tips into a sculptural 20 mm grip crest, banking gently as it arcs forward\u2014while keeping both concealed mounts dead level on 96 mm centres.","specs":[["Overall size","145.4 \u00d7 49.8 \u00d7 37.3 mm"],["Section","Tapered ellipse, up to 20.4 \u00d7 11.6 mm"],["Profile","Asymmetric crest, level 96 mm mount"],["Material","Solid cast brass"],["Weight","approx. 168 g"],["Finger space","21.5 mm under the crest"],["Fixing","2 concealed M4 (96 mm pitch)"]],"designSub":"Freeform sculpture, level installation","designParas":["Leveraging full 5-axis CNC and investment-mold freedom, the cross-section swells organically toward the asymmetric upper crest before tapering and rolling smoothly into cantilevered tips.","Even though the silhouette sweeps dynamically across the drawer front, both rear standoffs sit along the exact horizontal Y = 0 datum at 96.0 mm centres for simple level drilling."],"dimsFw":"171.37","dimsSw":"61.29","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-87.75 -39.15 171.37 80.84\" role=\"img\" aria-label=\"Front view: 145.4 mm wide, 49.8 mm tall; twin M4 screws on standard 96.0 mm centres.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model05_front.webp\" x=\"-71.747\" y=\"-24.153\" width=\"145.467\" height=\"49.867\"/>\n<line class=\"ext\" x1=\"-71.75\" y1=\"-24.15\" x2=\"-71.75\" y2=\"-33.85\"/>\n<line class=\"ext\" x1=\"73.62\" y1=\"-24.15\" x2=\"73.62\" y2=\"-33.85\"/>\n<line class=\"dimln\" x1=\"-71.75\" y1=\"-32.65\" x2=\"73.62\" y2=\"-32.65\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"0.94\" y=\"-33.95\" text-anchor=\"middle\">145.4</text>\n<line class=\"ext\" x1=\"-48.00\" y1=\"25.69\" x2=\"-48.00\" y2=\"35.39\"/>\n<line class=\"ext\" x1=\"48.00\" y1=\"25.69\" x2=\"48.00\" y2=\"35.39\"/>\n<line class=\"dimln\" x1=\"-48.00\" y1=\"34.19\" x2=\"48.00\" y2=\"34.19\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"0.00\" y=\"37.29\" text-anchor=\"middle\">96.0</text>\n<line class=\"ext\" x1=\"-71.75\" y1=\"-24.15\" x2=\"-80.45\" y2=\"-24.15\"/>\n<line class=\"ext\" x1=\"-71.75\" y1=\"25.69\" x2=\"-80.45\" y2=\"25.69\"/>\n<line class=\"dimln\" x1=\"-79.25\" y1=\"-24.15\" x2=\"-79.25\" y2=\"25.69\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-80.55\" y=\"0.77\" text-anchor=\"middle\" transform=\"rotate(-90 -80.55 0.77)\">49.8</text>\n<line class=\"axis\" x1=\"-54.0\" y1=\"0\" x2=\"-42.0\" y2=\"0\"/><line class=\"axis\" x1=\"-48.0\" y1=\"-6\" x2=\"-48.0\" y2=\"6\"/>\n<circle class=\"axis-c\" cx=\"-48.0\" cy=\"0\" r=\"2.0\"/>\n<line class=\"axis\" x1=\"42.0\" y1=\"0\" x2=\"54.0\" y2=\"0\"/><line class=\"axis\" x1=\"48.0\" y1=\"-6\" x2=\"48.0\" y2=\"6\"/>\n<circle class=\"axis-c\" cx=\"48.0\" cy=\"0\" r=\"2.0\"/>\n<text class=\"tag\" x=\"-48.0\" y=\"-3.2\" text-anchor=\"middle\">M4</text>\n<text class=\"tag\" x=\"48.0\" y=\"-3.2\" text-anchor=\"middle\">M4</text>\n</svg><figcaption>Front. Twin concealed M4 screws on standard 96.0 mm centres (level on Y = 0).</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -39.15 61.29 80.84\" role=\"img\" aria-label=\"Side view: projects 37.3 mm from the door, 21.5 mm finger clearance.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-30.15\" width=\"9\" height=\"61.84\"/>\n<text class=\"note\" x=\"-4.50\" y=\"-26.35\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model05_side.webp\" x=\"0.000\" y=\"-24.153\" width=\"37.300\" height=\"49.900\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-24.15\" x2=\"0.00\" y2=\"-33.85\"/>\n<line class=\"ext\" x1=\"37.29\" y1=\"-24.15\" x2=\"37.29\" y2=\"-33.85\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-32.65\" x2=\"37.29\" y2=\"-32.65\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"18.65\" y=\"-33.95\" text-anchor=\"middle\">37.3</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"25.69\" x2=\"0.00\" y2=\"35.39\"/>\n<line class=\"ext\" x1=\"21.50\" y1=\"25.69\" x2=\"21.50\" y2=\"35.39\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"34.19\" x2=\"21.50\" y2=\"34.19\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"10.75\" y=\"37.29\" text-anchor=\"middle\">21.5</text>\n</svg><figcaption>Side, door on the left. 21.5 mm finger clearance under the crest.</figcaption></figure>","fixingSub":"Standard 96 mm level twin screws","fixingSteps":["Mark two level horizontal centres <span class=\"num\">96.0 mm</span> apart on the <span class=\"num\">Y = 0</span> mounting datum (<span class=\"num\">23.7 mm</span> from left end, <span class=\"num\">25.6 mm</span> from right end).","Drill two <span class=\"num\">\u00d8 4.5 mm</span> through-holes at those marks.","Secure from inside the drawer with two M4 machine screws sized to door thickness plus <span class=\"num\">8 mm</span>."]}};
+const MODELS = {"01":{"num":"01","name":"Intertwined Links","role":"Cabinet handle","docKind":"Sculptural cabinet handle","thumbUrl":"thumbs/model01.webp","shadowUrl":"shadows/model01.webp","shadowRect":[-45.05,-75.86,131.03,146.69],"meshUrl":"meshes/model01.bin.gz","meta":{"nv":15061,"ni":84000,"idx32":false,"scale":0.001118445946842183,"offset":[11.4677,6.4842,15.8957],"bmin":[-17.047,-29.86,0.0],"bmax":[39.981,42.834,31.782],"ao":true},"lead":"Two solid chain links, hooked through each other and joined into a single piece. Mirror-polished all over and fixed with one screw you never see.","specs":[["Overall size","57.0 \u00d7 72.7 \u00d7 31.8 mm"],["Links","2 identical, 60.2 \u00d7 36.2 mm"],["Wire","\u00d8 10.6 mm, solid round"],["Material","Solid cast brass"],["Weight","approx. 200 g"],["Finger space","7.0 mm behind the links"],["Fixing","1 concealed M4 screw"]],"designSub":"Two links, one piece","designParas":["Each link is flat, like a link from a real chain, and both are exactly the same size. They pass through each other at an angle: the upper link runs in front of the lower one on the left and behind it on the right.","The links only meet at two small points, so they read as two separate links while forming one rigid handle. The four openings between them stay clear, and light passes through the middle of the handle."],"dimsFw":"89.10","dimsSw":"55.80","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-33.05 -55.83 89.10 101.70\" role=\"img\" aria-label=\"Front view: 57.0 mm wide, 72.7 mm tall; screw axis 17.0 mm from the left edge and 42.8 mm from the top.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model01_front.webp\" x=\"-17.047\" y=\"-42.834\" width=\"57.100\" height=\"72.700\"/>\n<line class=\"ext\" x1=\"-17.05\" y1=\"-42.83\" x2=\"-17.05\" y2=\"-51.03\"/>\n<line class=\"ext\" x1=\"39.98\" y1=\"-42.83\" x2=\"39.98\" y2=\"-51.03\"/>\n<line class=\"dimln\" x1=\"-17.05\" y1=\"-49.83\" x2=\"39.98\" y2=\"-49.83\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"11.47\" y=\"-51.13\" text-anchor=\"middle\">57.0</text>\n<line class=\"ext\" x1=\"-17.05\" y1=\"-42.83\" x2=\"-25.25\" y2=\"-42.83\"/>\n<line class=\"ext\" x1=\"-17.05\" y1=\"29.86\" x2=\"-25.25\" y2=\"29.86\"/>\n<line class=\"dimln\" x1=\"-24.05\" y1=\"-42.83\" x2=\"-24.05\" y2=\"29.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-25.35\" y=\"-6.49\" text-anchor=\"middle\" transform=\"rotate(-90 -25.35 -6.49)\">72.7</text>\n<line class=\"ext\" x1=\"-17.05\" y1=\"29.86\" x2=\"-17.05\" y2=\"39.06\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"29.86\" x2=\"0.00\" y2=\"39.06\"/>\n<line class=\"dimln\" x1=\"-17.05\" y1=\"37.86\" x2=\"0.00\" y2=\"37.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-18.65\" y=\"38.96\" text-anchor=\"end\">17.0</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"29.86\" x2=\"0.00\" y2=\"39.06\"/>\n<line class=\"ext\" x1=\"39.98\" y1=\"29.86\" x2=\"39.98\" y2=\"39.06\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"37.86\" x2=\"39.98\" y2=\"37.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"19.99\" y=\"36.56\" text-anchor=\"middle\">40.0</text>\n<line class=\"ext\" x1=\"39.98\" y1=\"-42.83\" x2=\"49.18\" y2=\"-42.83\"/>\n<line class=\"ext\" x1=\"39.98\" y1=\"0.00\" x2=\"49.18\" y2=\"0.00\"/>\n<line class=\"dimln\" x1=\"47.98\" y1=\"-42.83\" x2=\"47.98\" y2=\"0.00\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"46.68\" y=\"-21.42\" text-anchor=\"middle\" transform=\"rotate(-90 46.68 -21.42)\">42.8</text>\n<line class=\"ext\" x1=\"39.98\" y1=\"0.00\" x2=\"49.18\" y2=\"0.00\"/>\n<line class=\"ext\" x1=\"39.98\" y1=\"29.86\" x2=\"49.18\" y2=\"29.86\"/>\n<line class=\"dimln\" x1=\"47.98\" y1=\"0.00\" x2=\"47.98\" y2=\"29.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"46.68\" y=\"14.93\" text-anchor=\"middle\" transform=\"rotate(-90 46.68 14.93)\">29.9</text>\n<line class=\"axis\" x1=\"-9\" y1=\"0\" x2=\"9\" y2=\"0\"/><line class=\"axis\" x1=\"0\" y1=\"-9\" x2=\"0\" y2=\"9\"/>\n<circle class=\"axis-c\" cx=\"0\" cy=\"0\" r=\"2.25\"/>\n<text class=\"tag\" x=\"2.8\" y=\"-2.6\">screw</text>\n</svg><figcaption>Front. The dashed cross marks the screw position.</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -55.83 55.80 101.70\" role=\"img\" aria-label=\"Side view: projects 31.8 mm from the door, 7.0 mm finger clearance, stem diameter 10 mm.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-48.83\" width=\"9\" height=\"84.70\"/>\n<text class=\"note\" x=\"-4.50\" y=\"34.07\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model01_side.webp\" x=\"0.000\" y=\"-42.834\" width=\"31.800\" height=\"72.700\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-42.83\" x2=\"0.00\" y2=\"-51.03\"/>\n<line class=\"ext\" x1=\"31.78\" y1=\"-42.83\" x2=\"31.78\" y2=\"-51.03\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-49.83\" x2=\"31.78\" y2=\"-49.83\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"15.89\" y=\"-51.13\" text-anchor=\"middle\">31.8</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"29.86\" x2=\"0.00\" y2=\"39.06\"/>\n<line class=\"ext\" x1=\"7.00\" y1=\"29.86\" x2=\"7.00\" y2=\"39.06\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"37.86\" x2=\"7.00\" y2=\"37.86\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"8.60\" y=\"38.96\">7.0</text>\n</svg><figcaption>Side, door on the left.</figcaption></figure>","fixingSub":"One screw from inside the door","fixingSteps":["Mark the screw point on the door. It is not in the middle of the handle: it sits <span class=\"num\">17.0 mm</span> from the left edge and <span class=\"num\">42.8 mm</span> from the top, as shown in the front drawing.","Drill a <span class=\"num\">\u00d8 4.5 mm</span> hole through the door at that point.","Fix the handle from the inside with an M4 machine screw. The thread in the handle is <span class=\"num\">10 mm</span> deep, so choose a screw that is the door thickness plus <span class=\"num\">8 mm</span>."]},"02":{"num":"02","name":"The Knot","role":"Trefoil knob","docKind":"Sculptural cabinet knob","thumbUrl":"thumbs/model02.webp","shadowUrl":"shadows/model02.webp","shadowRect":[-51.66,-58.64,130.03,129.28],"meshUrl":"meshes/model02.bin.gz","meta":{"nv":16164,"ni":84000,"idx32":false,"scale":0.0008615735080149976,"offset":[4.3712,15.0104,18.2036],"bmin":[-23.66,-12.637,0.0],"bmax":[32.374,42.641,36.398],"ao":true},"lead":"A single continuous trefoil knot cast from the exact same solid round wire as Model 01. Three intertwined passes frame an open centre, held flush with one concealed screw and an anti-rotation pin.","specs":[["Overall size","56.0 \u00d7 55.3 \u00d7 36.4 mm"],["Form","Continuous 3-lobe trefoil"],["Wire","\u00d8 10.6 mm, solid round"],["Material","Solid cast brass"],["Weight","approx. 190 g"],["Finger space","7.0 mm behind the knot"],["Fixing","1 M4 screw + \u00d8 3 mm pin"]],"designSub":"One continuous line, three crossings","designParas":["Built from the same \u00d8 10.6 mm round brass section as Model 01 so both handles can live side by side in the same room. A single unbroken loop weaves over and under itself three times before closing seamlessly.","The three crossings kiss gently and fuse into one rigid casting, keeping the central triangle and outer lobe windows open so the cabinet finish and ambient light show straight through."],"dimsFw":"87.03","dimsSw":"60.40","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-38.66 -55.64 87.03 84.28\" role=\"img\" aria-label=\"Front view: 56.0 mm wide, 55.3 mm tall; M4 screw 23.7 mm from left and 42.6 mm from top, pin 24.5 mm right and 21.1 mm up.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model02_front.webp\" x=\"-23.656\" y=\"-42.648\" width=\"56.100\" height=\"55.300\"/>\n<line class=\"ext\" x1=\"-23.66\" y1=\"-42.64\" x2=\"-23.66\" y2=\"-50.84\"/>\n<line class=\"ext\" x1=\"32.37\" y1=\"-42.64\" x2=\"32.37\" y2=\"-50.84\"/>\n<line class=\"dimln\" x1=\"-23.66\" y1=\"-49.64\" x2=\"32.37\" y2=\"-49.64\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"4.36\" y=\"-50.94\" text-anchor=\"middle\">56.0</text>\n<line class=\"ext\" x1=\"-23.66\" y1=\"-42.64\" x2=\"-31.86\" y2=\"-42.64\"/>\n<line class=\"ext\" x1=\"-23.66\" y1=\"12.64\" x2=\"-31.86\" y2=\"12.64\"/>\n<line class=\"dimln\" x1=\"-30.66\" y1=\"-42.64\" x2=\"-30.66\" y2=\"12.64\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-31.96\" y=\"-15.00\" text-anchor=\"middle\" transform=\"rotate(-90 -31.96 -15.00)\">55.3</text>\n<line class=\"ext\" x1=\"-23.66\" y1=\"12.64\" x2=\"-23.66\" y2=\"21.84\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"12.64\" x2=\"0.00\" y2=\"21.84\"/>\n<line class=\"dimln\" x1=\"-23.66\" y1=\"20.64\" x2=\"0.00\" y2=\"20.64\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-11.83\" y=\"23.74\" text-anchor=\"middle\">23.7</text>\n<line class=\"ext\" x1=\"32.37\" y1=\"-42.64\" x2=\"41.57\" y2=\"-42.64\"/>\n<line class=\"ext\" x1=\"32.37\" y1=\"0.00\" x2=\"41.57\" y2=\"0.00\"/>\n<line class=\"dimln\" x1=\"40.37\" y1=\"-42.64\" x2=\"40.37\" y2=\"0.00\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"43.37\" y=\"-21.32\" text-anchor=\"middle\" transform=\"rotate(-90 43.37 -21.32)\">42.6</text>\n<line class=\"axis\" x1=\"-8\" y1=\"0\" x2=\"8\" y2=\"0\"/><line class=\"axis\" x1=\"0\" y1=\"-8\" x2=\"0\" y2=\"8\"/>\n<circle class=\"axis-c\" cx=\"0\" cy=\"0\" r=\"2.2\"/>\n<text class=\"tag\" x=\"2.8\" y=\"-2.6\">M4</text>\n<line class=\"axis\" x1=\"18.51\" y1=\"-21.15\" x2=\"30.51\" y2=\"-21.15\"/><line class=\"axis\" x1=\"24.51\" y1=\"-27.15\" x2=\"24.51\" y2=\"-15.15\"/>\n<circle class=\"axis-c\" cx=\"24.51\" cy=\"-21.15\" r=\"1.5\"/>\n<text class=\"tag\" x=\"26.91\" y=\"-23.35\">pin</text>\n</svg><figcaption>Front. Dashed crosses mark the M4 screw and \u00d8 3 mm locator pin.</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -55.64 60.40 84.28\" role=\"img\" aria-label=\"Side view: projects 36.4 mm from the door, 7.0 mm finger clearance.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-48.64\" width=\"9\" height=\"67.28\"/>\n<text class=\"note\" x=\"-4.50\" y=\"-44.84\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model02_side.webp\" x=\"0.000\" y=\"-42.648\" width=\"36.400\" height=\"55.300\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-42.64\" x2=\"0.00\" y2=\"-50.84\"/>\n<line class=\"ext\" x1=\"36.40\" y1=\"-42.64\" x2=\"36.40\" y2=\"-50.84\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-49.64\" x2=\"36.40\" y2=\"-49.64\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"18.20\" y=\"-50.94\" text-anchor=\"middle\">36.4</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"12.64\" x2=\"0.00\" y2=\"21.84\"/>\n<line class=\"ext\" x1=\"7.00\" y1=\"12.64\" x2=\"7.00\" y2=\"21.84\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"20.64\" x2=\"7.00\" y2=\"20.64\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"3.50\" y=\"23.74\" text-anchor=\"middle\">7.0</text>\n</svg><figcaption>Side, door on the left.</figcaption></figure>","fixingSub":"Concealed M4 screw and locator pin","fixingSteps":["Mark the main M4 screw axis (<span class=\"num\">23.7 mm</span> from left, <span class=\"num\">42.6 mm</span> from top) and the locator pin (<span class=\"num\">24.5 mm</span> right, <span class=\"num\">21.1 mm</span> up).","Drill a <span class=\"num\">\u00d8 4.5 mm</span> through-hole for the M4 screw and a shallow <span class=\"num\">\u00d8 3.2 mm</span> blind pocket (<span class=\"num\">4 mm</span> deep) on the front face for the dowel pin.","Seat the stainless dowel pin into the handle, press flush against the door, and tighten from inside with an M4 screw (door thickness plus <span class=\"num\">8 mm</span>)."]},"03":{"num":"03","name":"The Double Helix","role":"128 mm pull","docKind":"Sculptural drawer pull","thumbUrl":"thumbs/model03.webp","shadowUrl":"shadows/model03.webp","shadowRect":[-105.99,-58.0,229.99,98.0],"meshUrl":"meshes/model03.bin.gz","meta":{"nv":16441,"ni":84000,"idx32":false,"scale":0.002400018408251929,"offset":[-0.0063,0.0108,19.233],"bmin":[-77.993,-11.999,0.0],"bmax":[77.994,12.0,38.445],"ao":true},"lead":"Two solid round brass strands braiding through a full 540-degree double helix and looping smoothly at both ends. Cast as one continuous hollow-core braid on standard 128 mm centres.","specs":[["Overall size","156.0 \u00d7 24.0 \u00d7 38.4 mm"],["Braid","1.5-turn closed double helix"],["Strands","\u00d8 8.4 mm solid round"],["Material","Solid cast brass"],["Weight","approx. 183 g"],["Finger space","14.0 mm behind central braid"],["Fixing","2 concealed M4 (128 mm pitch)"]],"designSub":"Cast open braid, zero seams","designParas":["Designed expressly for lost-wax investment casting and 5-axis finishing. Two \u00d8 8.4 mm strands weave through three open almond-shaped windows across the span before turning gracefully around cantilevered loops at each end.","Because light passes directly between the front and rear strands, every angle throws bright opposing reflections across the braid while both \u00d8 10 mm M4 standoffs hide cleanly behind the rear strand."],"dimsFw":"181.99","dimsSw":"62.45","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-93.99 -27.00 181.99 55.00\" role=\"img\" aria-label=\"Front view: 156.0 mm wide, 24.0 mm tall; twin M4 screws on standard 128.0 mm centres.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model03_front.webp\" x=\"-77.992\" y=\"-11.995\" width=\"156.000\" height=\"24.000\"/>\n<line class=\"ext\" x1=\"-77.99\" y1=\"-12.00\" x2=\"-77.99\" y2=\"-21.70\"/>\n<line class=\"ext\" x1=\"77.99\" y1=\"-12.00\" x2=\"77.99\" y2=\"-21.70\"/>\n<line class=\"dimln\" x1=\"-77.99\" y1=\"-20.50\" x2=\"77.99\" y2=\"-20.50\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"0.00\" y=\"-21.80\" text-anchor=\"middle\">156.0</text>\n<line class=\"ext\" x1=\"-64.00\" y1=\"12.00\" x2=\"-64.00\" y2=\"21.70\"/>\n<line class=\"ext\" x1=\"64.00\" y1=\"12.00\" x2=\"64.00\" y2=\"21.70\"/>\n<line class=\"dimln\" x1=\"-64.00\" y1=\"20.50\" x2=\"64.00\" y2=\"20.50\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"0.00\" y=\"23.60\" text-anchor=\"middle\">128.0</text>\n<line class=\"ext\" x1=\"-77.99\" y1=\"-12.00\" x2=\"-86.69\" y2=\"-12.00\"/>\n<line class=\"ext\" x1=\"-77.99\" y1=\"12.00\" x2=\"-86.69\" y2=\"12.00\"/>\n<line class=\"dimln\" x1=\"-85.49\" y1=\"-12.00\" x2=\"-85.49\" y2=\"12.00\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-86.79\" y=\"-0.00\" text-anchor=\"middle\" transform=\"rotate(-90 -86.79 -0.00)\">24.0</text>\n<line class=\"axis\" x1=\"-70.0\" y1=\"0\" x2=\"-58.0\" y2=\"0\"/><line class=\"axis\" x1=\"-64.0\" y1=\"-6\" x2=\"-64.0\" y2=\"6\"/>\n<circle class=\"axis-c\" cx=\"-64.0\" cy=\"0\" r=\"2.0\"/>\n<line class=\"axis\" x1=\"58.0\" y1=\"0\" x2=\"70.0\" y2=\"0\"/><line class=\"axis\" x1=\"64.0\" y1=\"-6\" x2=\"64.0\" y2=\"6\"/>\n<circle class=\"axis-c\" cx=\"64.0\" cy=\"0\" r=\"2.0\"/>\n<text class=\"tag\" x=\"-64.0\" y=\"-3.2\" text-anchor=\"middle\">M4</text>\n<text class=\"tag\" x=\"64.0\" y=\"-3.2\" text-anchor=\"middle\">M4</text>\n</svg><figcaption>Front. Twin concealed M4 screws on standard 128.0 mm centres (level on Y = 0).</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -27.00 62.45 55.00\" role=\"img\" aria-label=\"Side view: projects 38.4 mm from the door, 14.0 mm finger clearance.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-18.00\" width=\"9\" height=\"36.00\"/>\n<text class=\"note\" x=\"-4.50\" y=\"-14.20\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model03_side.webp\" x=\"0.000\" y=\"-11.995\" width=\"38.500\" height=\"24.000\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-12.00\" x2=\"0.00\" y2=\"-21.70\"/>\n<line class=\"ext\" x1=\"38.45\" y1=\"-12.00\" x2=\"38.45\" y2=\"-21.70\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-20.50\" x2=\"38.45\" y2=\"-20.50\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"19.22\" y=\"-21.80\" text-anchor=\"middle\">38.4</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"12.00\" x2=\"0.00\" y2=\"21.70\"/>\n<line class=\"ext\" x1=\"14.00\" y1=\"12.00\" x2=\"14.00\" y2=\"21.70\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"20.50\" x2=\"14.00\" y2=\"20.50\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"7.00\" y=\"23.60\" text-anchor=\"middle\">14.0</text>\n</svg><figcaption>Side, door on the left. 14.0 mm behind the central braid.</figcaption></figure>","fixingSub":"Standard 128 mm twin concealed screws","fixingSteps":["Mark two horizontal centres <span class=\"num\">128.0 mm</span> apart (<span class=\"num\">14.0 mm</span> in from each outer loop, centred vertically on the handle axis).","Drill two <span class=\"num\">\u00d8 4.5 mm</span> through-holes at those marks.","Fix from inside the drawer front with two M4 machine screws. Each standoff holds <span class=\"num\">10 mm</span> of thread (choose door thickness plus <span class=\"num\">8 mm</span>)."]},"04":{"num":"04","name":"The M\u00f6bius","role":"M\u00f6bius knob","docKind":"Sculptural cabinet knob","thumbUrl":"thumbs/model04.webp","shadowUrl":"shadows/model04.webp","shadowRect":[-53.53,-54.51,132.69,133.38],"meshUrl":"meshes/model04.bin.gz","meta":{"nv":16053,"ni":84000,"idx32":false,"scale":0.0009135161538970199,"offset":[3.8139,21.1748,16.45],"bmin":[-25.532,-8.514,0.0],"bmax":[33.156,50.864,32.9],"ao":true},"lead":"A true single-sided M\u00f6bius loop in solid brass: one pillowed ribbon that turns 180 degrees as it circles an open window, leaning gently forward at the crown to meet your fingers.","specs":[["Overall size","58.7 \u00d7 59.4 \u00d7 32.9 mm"],["Topology","Single-sided 180\u00b0 M\u00f6bius band"],["Section","16.4 \u00d7 8.0 mm, pillowed"],["Material","Solid cast brass"],["Weight","approx. 138 g"],["Finger space","9.2 mm behind crown"],["Fixing","1 M4 screw + \u00d8 3 mm pin"]],"designSub":"One surface, infinite reflection","designParas":["At the lower mount, the wide 16.4 mm face lies flat parallel to the cabinet door, concealing the M4 stem cleanly. As the band sweeps upward, it rotates continuously through a full half-twist.","By the upper crown, the band stands blade-on and arches forward to create an effortless fingertip catch while drawing a single unbroken specular ribbon around the entire loop."],"dimsFw":"89.69","dimsSw":"56.90","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-40.53 -63.86 89.69 88.38\" role=\"img\" aria-label=\"Front view: 58.7 mm wide, 59.4 mm tall; M4 screw 25.5 mm from left and 50.9 mm from top, pin 23.5 mm right and 11.0 mm up.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model04_front.webp\" x=\"-25.531\" y=\"-50.864\" width=\"58.700\" height=\"59.400\"/>\n<line class=\"ext\" x1=\"-25.53\" y1=\"-50.86\" x2=\"-25.53\" y2=\"-59.06\"/>\n<line class=\"ext\" x1=\"33.16\" y1=\"-50.86\" x2=\"33.16\" y2=\"-59.06\"/>\n<line class=\"dimln\" x1=\"-25.53\" y1=\"-57.86\" x2=\"33.16\" y2=\"-57.86\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"3.81\" y=\"-59.16\" text-anchor=\"middle\">58.7</text>\n<line class=\"ext\" x1=\"-25.53\" y1=\"-50.86\" x2=\"-33.73\" y2=\"-50.86\"/>\n<line class=\"ext\" x1=\"-25.53\" y1=\"8.51\" x2=\"-33.73\" y2=\"8.51\"/>\n<line class=\"dimln\" x1=\"-32.53\" y1=\"-50.86\" x2=\"-32.53\" y2=\"8.51\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-33.83\" y=\"-21.17\" text-anchor=\"middle\" transform=\"rotate(-90 -33.83 -21.17)\">59.4</text>\n<line class=\"ext\" x1=\"-25.53\" y1=\"8.51\" x2=\"-25.53\" y2=\"17.71\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"8.51\" x2=\"0.00\" y2=\"17.71\"/>\n<line class=\"dimln\" x1=\"-25.53\" y1=\"16.51\" x2=\"0.00\" y2=\"16.51\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-12.77\" y=\"19.61\" text-anchor=\"middle\">25.5</text>\n<line class=\"ext\" x1=\"33.16\" y1=\"-50.86\" x2=\"42.36\" y2=\"-50.86\"/>\n<line class=\"ext\" x1=\"33.16\" y1=\"0.00\" x2=\"42.36\" y2=\"0.00\"/>\n<line class=\"dimln\" x1=\"41.16\" y1=\"-50.86\" x2=\"41.16\" y2=\"0.00\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"44.16\" y=\"-25.43\" text-anchor=\"middle\" transform=\"rotate(-90 44.16 -25.43)\">50.9</text>\n<line class=\"axis\" x1=\"-8\" y1=\"0\" x2=\"8\" y2=\"0\"/><line class=\"axis\" x1=\"0\" y1=\"-8\" x2=\"0\" y2=\"8\"/>\n<circle class=\"axis-c\" cx=\"0\" cy=\"0\" r=\"2.2\"/>\n<text class=\"tag\" x=\"2.8\" y=\"-2.6\">M4</text>\n<line class=\"axis\" x1=\"17.47\" y1=\"-11.00\" x2=\"29.47\" y2=\"-11.00\"/><line class=\"axis\" x1=\"23.47\" y1=\"-17.00\" x2=\"23.47\" y2=\"-5.00\"/>\n<circle class=\"axis-c\" cx=\"23.47\" cy=\"-11.00\" r=\"1.5\"/>\n<text class=\"tag\" x=\"25.87\" y=\"-13.20\">pin</text>\n</svg><figcaption>Front. Dashed crosses mark the M4 screw and \u00d8 3 mm locator pin.</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -63.86 56.90 88.38\" role=\"img\" aria-label=\"Side view: projects 32.9 mm from the door, 9.2 mm finger clearance.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-56.86\" width=\"9\" height=\"71.38\"/>\n<text class=\"note\" x=\"-4.50\" y=\"-53.06\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model04_side.webp\" x=\"0.000\" y=\"-50.864\" width=\"32.900\" height=\"59.400\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-50.86\" x2=\"0.00\" y2=\"-59.06\"/>\n<line class=\"ext\" x1=\"32.90\" y1=\"-50.86\" x2=\"32.90\" y2=\"-59.06\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-57.86\" x2=\"32.90\" y2=\"-57.86\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"16.45\" y=\"-59.16\" text-anchor=\"middle\">32.9</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"8.51\" x2=\"0.00\" y2=\"17.71\"/>\n<line class=\"ext\" x1=\"9.20\" y1=\"8.51\" x2=\"9.20\" y2=\"17.71\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"16.51\" x2=\"9.20\" y2=\"16.51\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"4.60\" y=\"19.61\" text-anchor=\"middle\">9.2</text>\n</svg><figcaption>Side, door on the left.</figcaption></figure>","fixingSub":"Concealed M4 screw and locator pin","fixingSteps":["Mark the main M4 screw axis (<span class=\"num\">25.5 mm</span> from left, <span class=\"num\">50.9 mm</span> from top) and the anti-rotation pin (<span class=\"num\">23.5 mm</span> right, <span class=\"num\">11.0 mm</span> up).","Drill a <span class=\"num\">\u00d8 4.5 mm</span> through-hole for the M4 screw and a <span class=\"num\">\u00d8 3.2 mm</span> blind pocket (<span class=\"num\">4 mm</span> deep) for the locator pin.","Insert the dowel pin, seat the handle flush against the door, and fasten from inside with an M4 screw (door thickness plus <span class=\"num\">8 mm</span>)."]},"05":{"num":"05","name":"The Crest","role":"96 mm wave pull","docKind":"Sculptural wave drawer pull","thumbUrl":"thumbs/model05.webp","shadowUrl":"shadows/model05.webp","shadowRect":[-99.75,-71.69,219.37,123.84],"meshUrl":"meshes/model05.bin.gz","meta":{"nv":16400,"ni":84000,"idx32":false,"scale":0.002236464070954864,"offset":[0.9381,-0.7697,18.6469],"bmin":[-71.747,-25.692,0.0],"bmax":[73.623,24.15,37.292],"ao":true},"lead":"An asymmetric organic wave that swells from tapered droplet tips into a sculptural 20 mm grip crest, banking gently as it arcs forward\u2014while keeping both concealed mounts dead level on 96 mm centres.","specs":[["Overall size","145.4 \u00d7 49.8 \u00d7 37.3 mm"],["Section","Tapered ellipse, up to 20.4 \u00d7 11.6 mm"],["Profile","Asymmetric crest, level 96 mm mount"],["Material","Solid cast brass"],["Weight","approx. 168 g"],["Finger space","21.5 mm under the crest"],["Fixing","2 concealed M4 (96 mm pitch)"]],"designSub":"Freeform sculpture, level installation","designParas":["Leveraging full 5-axis CNC and investment-mold freedom, the cross-section swells organically toward the asymmetric upper crest before tapering and rolling smoothly into cantilevered tips.","Even though the silhouette sweeps dynamically across the drawer front, both rear standoffs sit along the exact horizontal Y = 0 datum at 96.0 mm centres for simple level drilling."],"dimsFw":"171.37","dimsSw":"61.29","frontSvg":"<figure><svg class=\"dimfig\" viewBox=\"-87.75 -39.15 171.37 80.84\" role=\"img\" aria-label=\"Front view: 145.4 mm wide, 49.8 mm tall; twin M4 screws on standard 96.0 mm centres.\">\n<defs><marker id=\"ar-f\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<image href=\"drawings/model05_front.webp\" x=\"-71.747\" y=\"-24.153\" width=\"145.467\" height=\"49.867\"/>\n<line class=\"ext\" x1=\"-71.75\" y1=\"-24.15\" x2=\"-71.75\" y2=\"-33.85\"/>\n<line class=\"ext\" x1=\"73.62\" y1=\"-24.15\" x2=\"73.62\" y2=\"-33.85\"/>\n<line class=\"dimln\" x1=\"-71.75\" y1=\"-32.65\" x2=\"73.62\" y2=\"-32.65\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"0.94\" y=\"-33.95\" text-anchor=\"middle\">145.4</text>\n<line class=\"ext\" x1=\"-48.00\" y1=\"25.69\" x2=\"-48.00\" y2=\"35.39\"/>\n<line class=\"ext\" x1=\"48.00\" y1=\"25.69\" x2=\"48.00\" y2=\"35.39\"/>\n<line class=\"dimln\" x1=\"-48.00\" y1=\"34.19\" x2=\"48.00\" y2=\"34.19\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"0.00\" y=\"37.29\" text-anchor=\"middle\">96.0</text>\n<line class=\"ext\" x1=\"-71.75\" y1=\"-24.15\" x2=\"-80.45\" y2=\"-24.15\"/>\n<line class=\"ext\" x1=\"-71.75\" y1=\"25.69\" x2=\"-80.45\" y2=\"25.69\"/>\n<line class=\"dimln\" x1=\"-79.25\" y1=\"-24.15\" x2=\"-79.25\" y2=\"25.69\" marker-start=\"url(#ar-f)\" marker-end=\"url(#ar-f)\"/>\n<text class=\"dimtx\" x=\"-80.55\" y=\"0.77\" text-anchor=\"middle\" transform=\"rotate(-90 -80.55 0.77)\">49.8</text>\n<line class=\"axis\" x1=\"-54.0\" y1=\"0\" x2=\"-42.0\" y2=\"0\"/><line class=\"axis\" x1=\"-48.0\" y1=\"-6\" x2=\"-48.0\" y2=\"6\"/>\n<circle class=\"axis-c\" cx=\"-48.0\" cy=\"0\" r=\"2.0\"/>\n<line class=\"axis\" x1=\"42.0\" y1=\"0\" x2=\"54.0\" y2=\"0\"/><line class=\"axis\" x1=\"48.0\" y1=\"-6\" x2=\"48.0\" y2=\"6\"/>\n<circle class=\"axis-c\" cx=\"48.0\" cy=\"0\" r=\"2.0\"/>\n<text class=\"tag\" x=\"-48.0\" y=\"-3.2\" text-anchor=\"middle\">M4</text>\n<text class=\"tag\" x=\"48.0\" y=\"-3.2\" text-anchor=\"middle\">M4</text>\n</svg><figcaption>Front. Twin concealed M4 screws on standard 96.0 mm centres (level on Y = 0).</figcaption></figure>","sideSvg":"<figure><svg class=\"dimfig\" viewBox=\"-14.00 -39.15 61.29 80.84\" role=\"img\" aria-label=\"Side view: projects 37.3 mm from the door, 21.5 mm finger clearance.\">\n<defs><marker id=\"ar-s\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto-start-reverse\" markerUnits=\"userSpaceOnUse\"><path d=\"M0,1.6 L10,5 L0,8.4 z\" class=\"arrowhead\"/></marker></defs>\n<rect class=\"door\" x=\"-9.00\" y=\"-30.15\" width=\"9\" height=\"61.84\"/>\n<text class=\"note\" x=\"-4.50\" y=\"-26.35\" text-anchor=\"middle\">door</text>\n<image href=\"drawings/model05_side.webp\" x=\"0.000\" y=\"-24.153\" width=\"37.300\" height=\"49.900\"/>\n<line class=\"ext\" x1=\"0.00\" y1=\"-24.15\" x2=\"0.00\" y2=\"-33.85\"/>\n<line class=\"ext\" x1=\"37.29\" y1=\"-24.15\" x2=\"37.29\" y2=\"-33.85\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"-32.65\" x2=\"37.29\" y2=\"-32.65\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"18.65\" y=\"-33.95\" text-anchor=\"middle\">37.3</text>\n<line class=\"ext\" x1=\"0.00\" y1=\"25.69\" x2=\"0.00\" y2=\"35.39\"/>\n<line class=\"ext\" x1=\"21.50\" y1=\"25.69\" x2=\"21.50\" y2=\"35.39\"/>\n<line class=\"dimln\" x1=\"0.00\" y1=\"34.19\" x2=\"21.50\" y2=\"34.19\" marker-start=\"url(#ar-s)\" marker-end=\"url(#ar-s)\"/>\n<text class=\"dimtx\" x=\"10.75\" y=\"37.29\" text-anchor=\"middle\">21.5</text>\n</svg><figcaption>Side, door on the left. 21.5 mm finger clearance under the crest.</figcaption></figure>","fixingSub":"Standard 96 mm level twin screws","fixingSteps":["Mark two level horizontal centres <span class=\"num\">96.0 mm</span> apart on the <span class=\"num\">Y = 0</span> mounting datum (<span class=\"num\">23.7 mm</span> from left end, <span class=\"num\">25.6 mm</span> from right end).","Drill two <span class=\"num\">\u00d8 4.5 mm</span> through-holes at those marks.","Secure from inside the drawer with two M4 machine screws sized to door thickness plus <span class=\"num\">8 mm</span>."]}};
 
 const stage = document.getElementById('stage');
 const statusEl = document.getElementById('stage-status');
@@ -420,24 +429,31 @@ try {
 }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// ---- renderer (AgX tone mapping + cached static shadow map) ----
+// ---- renderer (opaque framebuffer + AgX tone mapping for locked 120fps) ----
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
 } catch (e) {
   fail('This browser cannot show the 3D view. The drawings below show the handle in full.');
   throw e;
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setClearColor(0x000000, 0);
 renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false;
 renderer.shadowMap.autoUpdate = false;
-renderer.shadowMap.type = THREE.VSMShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.setAttribute('aria-hidden', 'true');
 stage.prepend(renderer.domElement);
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+
+const isDarkMode = () => {
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'dark') return true;
+  if (attr === 'light') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+};
+const studioBgColor = () => (isDarkMode() ? 0x1a1815 : 0xdad3c7);
 
 let seed = 20261104;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -452,34 +468,30 @@ function canvasTex(w, h, draw, repeat, srgb = true) {
   return t;
 }
 
-// ---- procedural micro-buffing grain & soft contact shadow texture ----
-const microTex = canvasTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#c8c8c8';
+// ---- tactile architectural surface textures ----
+const plasterTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#f6f3ee';
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 1800; i++) {
-    const v = 175 + Math.round(rnd() * 60);
-    g.fillStyle = `rgba(${v},${v},${v},0.16)`;
-    g.fillRect(rnd() * w, rnd() * h, 18 + rnd() * 64, 0.8 + rnd() * 0.9);
+  const grd = g.createRadialGradient(w * 0.44, h * 0.34, 24, w * 0.5, h * 0.5, w * 0.65);
+  grd.addColorStop(0.0, 'rgba(255,255,255,0.22)');
+  grd.addColorStop(1.0, 'rgba(30,24,18,0.12)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 3600; i++) {
+    const v = 195 + Math.round(rnd() * 55);
+    g.fillStyle = `rgba(${v},${v - 2},${v - 5},0.09)`;
+    g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.5, 1 + rnd() * 2.5);
   }
-}, [4, 4], false);
-
-const contactTex = canvasTex(256, 256, (g, w, h) => {
-  const grad = g.createRadialGradient(w / 2, h / 2, 18, w / 2, h / 2, w / 2);
-  grad.addColorStop(0.0, 'rgba(12, 9, 6, 0.42)');
-  grad.addColorStop(0.5, 'rgba(12, 9, 6, 0.16)');
-  grad.addColorStop(1.0, 'rgba(12, 9, 6, 0.0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, w, h);
 }, null, true);
 
 const smokedOakTex = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#433122';
+  g.fillStyle = '#412f20';
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 520; i++) {
     const x = rnd() * w;
-    const tone = rnd() > 0.45 ? 'rgba(28,18,11,0.28)' : 'rgba(104,78,54,0.16)';
+    const tone = rnd() > 0.42 ? 'rgba(24,15,9,0.32)' : 'rgba(112,84,58,0.17)';
     g.strokeStyle = tone;
-    g.lineWidth = 0.6 + rnd() * 2.0;
+    g.lineWidth = 0.6 + rnd() * 2.2;
     g.beginPath();
     for (let y = 0; y <= h; y += 16) {
       const dx = Math.sin(y * 0.014 + i) * 3.5;
@@ -489,86 +501,98 @@ const smokedOakTex = canvasTex(512, 512, (g, w, h) => {
   }
 }, [1.6, 1.6], true);
 
-// ---- HDR photographic softbox studio environment ----
+// ---- Architectural Window-Mullion Studio HDRI (sharp crisp liquid-metal highlights) ----
 function studioEnvScene() {
   const s = new THREE.Scene();
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(40, 96, 48), new THREE.ShaderMaterial({
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(40, 64, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec3 vD;
       void main(){
         float y = vD.y;
-        vec3 top = vec3(0.05, 0.05, 0.055);
-        vec3 hor = vec3(0.58, 0.53, 0.46);
-        vec3 low = vec3(0.32, 0.29, 0.25);
-        vec3 col = y > 0.0 ? mix(hor, top, smoothstep(0.08, 0.72, y)) : mix(hor, low, smoothstep(0.0, 0.65, -y));
-        float flag = smoothstep(0.78, 0.96, vD.z) * (1.0 - smoothstep(0.10, 0.28, abs(y)));
-        col *= 1.0 - 0.92 * flag;
+        vec3 top = vec3(0.03, 0.03, 0.036);
+        vec3 hor = vec3(0.56, 0.51, 0.44);
+        vec3 low = vec3(0.30, 0.27, 0.23);
+        vec3 col = y > 0.0 ? mix(hor, top, smoothstep(0.06, 0.70, y)) : mix(hor, low, smoothstep(0.0, 0.65, -y));
+        // Negative-fill dark camera & flank flags for high-contrast mirror chrome streaks
+        float camFlag = smoothstep(0.76, 0.96, vD.z) * (1.0 - smoothstep(0.08, 0.26, abs(y)));
+        float sideFlag = smoothstep(0.86, 0.98, abs(vD.x)) * (1.0 - smoothstep(0.20, 0.55, abs(y)));
+        col *= 1.0 - 0.94 * max(camFlag, sideFlag * 0.78);
         gl_FragColor = vec4(col, 1.0);
       }`,
   })));
-  const softbox = (w, h, intensity, x, y, z, tint = [1, 1, 1]) => {
+  const softbox = (w, h, intensity, x, y, z, tint = [1, 1, 1], mullions = false) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
-      uniforms: { uCol: { value: new THREE.Vector3(tint[0] * intensity, tint[1] * intensity, tint[2] * intensity) } },
+      uniforms: {
+        uCol: { value: new THREE.Vector3(tint[0] * intensity, tint[1] * intensity, tint[2] * intensity) },
+        uMul: { value: mullions ? 1.0 : 0.0 },
+      },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform vec3 uCol; varying vec2 vUv;
+      fragmentShader: `uniform vec3 uCol; uniform float uMul; varying vec2 vUv;
         void main(){
           float r = pow(abs(vUv.x), 3.0) + pow(abs(vUv.y), 3.0);
-          float falloff = smoothstep(1.05, 0.08, r);
-          gl_FragColor = vec4(uCol * (0.25 + 0.75 * falloff) * step(r, 1.05), 1.0);
+          float falloff = smoothstep(1.04, 0.08, r);
+          float bar = 1.0;
+          if (uMul > 0.5) {
+            float bx = smoothstep(0.04, 0.08, abs(vUv.x)) * smoothstep(0.04, 0.08, abs(abs(vUv.x) - 0.52));
+            float by = smoothstep(0.05, 0.10, abs(vUv.y));
+            bar = 0.08 + 0.92 * min(bx, by);
+          }
+          gl_FragColor = vec4(uCol * (0.28 + 0.72 * falloff) * bar * step(r, 1.04), 1.0);
         }`,
     }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
   };
-  softbox(24, 10, 14.0, -13, 14, 9, [0.97, 0.99, 1.0]);   // cool main key scrim
-  softbox(14, 11, 6.2, 12, 8, 13, [1.0, 0.98, 0.95]);      // broad fill softbox
-  softbox(2.6, 22, 12.0, 16, 2, 3, [1.0, 0.96, 0.90]);     // tall warm edge strip
-  softbox(2.0, 16, 10.5, -7, 0, 16, [0.98, 0.99, 1.0]);    // crisp front specular strip
-  softbox(24, 2.0, 7.5, 0, 17, -3);                         // overhead scrim
-  softbox(18, 2.6, 5.2, 0, 6, -17, [1.0, 0.94, 0.85]);     // warm rim strip from behind
-  softbox(13, 8, 1.6, -12, -11, 7, [1.0, 0.92, 0.80]);     // warm cyclorama bounce
+  softbox(26, 13, 15.0, -13, 14, 9, [0.96, 0.99, 1.0], true);  // cool north-facing architectural skylight with mullions
+  softbox(13, 10, 6.0, 12, 8, 13, [1.0, 0.98, 0.94]);            // broad right fill softbox
+  softbox(2.4, 22, 12.5, 16, 2, 3, [1.0, 0.95, 0.88]);           // tall warm right edge strip
+  softbox(1.8, 16, 11.0, -7, 0, 16, [0.98, 0.99, 1.0]);          // crisp front specular highlight strip
+  softbox(24, 2.2, 7.8, 0, 17, -3);                              // overhead studio scrim
+  softbox(18, 2.6, 5.4, 0, 6, -17, [1.0, 0.94, 0.85]);           // warm back rim strip
+  softbox(14, 9, 1.8, -12, -11, 7, [1.0, 0.92, 0.80]);           // warm travertine floor bounce
   return s;
 }
 
 const pmrem = new THREE.PMREMGenerator(renderer);
-const envStudio = pmrem.fromScene(studioEnvScene(), 0.015).texture;
+const envStudio = pmrem.fromScene(studioEnvScene(), 0.008).texture;
 let envRoom = null;
 
 const scene = new THREE.Scene();
+scene.background = new THREE.Color(studioBgColor());
+
 const FINISH = {
-  chrome:   { color: 0xdce0e4, roughness: 0.025, clearcoat: 0.35, clearcoatRoughness: 0.03 },
-  brass:    { color: 0xe4c27a, roughness: 0.075, clearcoat: 0.25, clearcoatRoughness: 0.06 },
-  bronze:   { color: 0x9b704e, roughness: 0.14,  clearcoat: 0.14, clearcoatRoughness: 0.12 },
-  graphite: { color: 0x62666c, roughness: 0.13,  clearcoat: 0.16, clearcoatRoughness: 0.10 },
+  chrome:   { color: 0xe6e9ed, roughness: 0.018, clearcoat: 0.40, clearcoatRoughness: 0.02, envMapIntensity: 1.28 },
+  brass:    { color: 0xecd28d, roughness: 0.065, clearcoat: 0.25, clearcoatRoughness: 0.05, envMapIntensity: 1.22 },
+  bronze:   { color: 0xa67c5b, roughness: 0.12,  clearcoat: 0.16, clearcoatRoughness: 0.10, envMapIntensity: 1.22 },
+  graphite: { color: 0x6b7078, roughness: 0.10,  clearcoat: 0.20, clearcoatRoughness: 0.08, envMapIntensity: 1.26 },
 };
 const mat = new THREE.MeshPhysicalMaterial({
   metalness: 1, vertexColors: true,
   color: FINISH.chrome.color, roughness: FINISH.chrome.roughness,
   clearcoat: FINISH.chrome.clearcoat, clearcoatRoughness: FINISH.chrome.clearcoatRoughness,
-  envMapIntensity: 1.15,
+  envMapIntensity: FINISH.chrome.envMapIntensity,
 });
 
 const SURFACES = {
-  stone:     { color: 0xd8cfc1, roomColor: 0xb0a596, map: null, bump: null, roughness: 0.92, clearcoat: 0.04 },
-  oak:       { color: 0xffffff, roomColor: 0xffffff, map: smokedOakTex, bump: smokedOakTex, roughness: 0.56, clearcoat: 0.22 },
-  obsidian:  { color: 0x262422, roomColor: 0x242220, map: null, bump: null, roughness: 0.72, clearcoat: 0.12 },
-  alabaster: { color: 0xefece5, roomColor: 0xe8e4dc, map: null, bump: null, roughness: 0.86, clearcoat: 0.08 },
+  stone:     { color: 0xd8cfc1, roomColor: 0xb0a596, map: plasterTex, roughness: 0.92 },
+  oak:       { color: 0xffffff, roomColor: 0xffffff, map: smokedOakTex, roughness: 0.52 },
+  obsidian:  { color: 0x262422, roomColor: 0x242220, map: null, roughness: 0.72 },
+  alabaster: { color: 0xefece5, roomColor: 0xe8e4dc, map: plasterTex, roughness: 0.86 },
 };
-const doorMat = new THREE.MeshPhysicalMaterial({ color: SURFACES.stone.color, roughness: SURFACES.stone.roughness, clearcoat: 0.04 });
+// Lightweight MeshStandardMaterial on Studio door panel (zero clearcoat overdraw!)
+const doorMat = new THREE.MeshStandardMaterial({ color: SURFACES.stone.color, map: plasterTex, roughness: SURFACES.stone.roughness });
 
 // ---- studio ----
 const studio = new THREE.Group();
 const studioHandle = new THREE.Mesh(new THREE.BufferGeometry(), mat);
-studioHandle.castShadow = true;
 studio.add(studioHandle);
-const contactMat = new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false, opacity: 0.85 });
-const studioContact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMat);
-studioContact.position.set(0, 0, -0.02);
-studio.add(studioContact);
+const shadowMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.96 });
+const studioShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat);
+studioShadow.position.set(0, 0, 0.04);
+studio.add(studioShadow);
 const door = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1800), doorMat);
 door.position.set(0, 0, -0.05);
-door.receiveShadow = true;
 studio.add(door);
 scene.add(studio);
 
@@ -581,7 +605,7 @@ room.visible = false;
 scene.add(room);
 let roomBuilt = false;
 let roomHandles = [];
-let roomContacts = [];
+let roomShadows = [];
 let drawerYs = [];
 let drawerMat = null;
 
@@ -605,7 +629,7 @@ function buildRoomScene() {
   const envChest = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 0.48), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.30, 0.27, 0.23) }));
   envChest.position.set(0, -HANDLE_FROM_FLOOR + 0.425, -0.26);
   rs.add(envChest);
-  envRoom = pmrem.fromScene(rs, 0.02).texture;
+  envRoom = pmrem.fromScene(rs, 0.015).texture;
 
   const oak = canvasTex(1024, 1024, (g, w, h) => {
     const planks = 7, pw = w / planks;
@@ -642,8 +666,8 @@ function buildRoomScene() {
     g.strokeStyle = '#8a7c69'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 392); g.lineTo(590, 392); g.stroke();
   });
 
-  drawerMat = new THREE.MeshPhysicalMaterial({ color: 0xb0a596, map: brushed, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 });
-  const carcassMat = new THREE.MeshPhysicalMaterial({ color: 0x8f8476, map: brushed, roughness: 0.45 });
+  drawerMat = new THREE.MeshStandardMaterial({ color: 0xb0a596, map: brushed, roughness: 0.42 });
+  const carcassMat = new THREE.MeshStandardMaterial({ color: 0x8f8476, map: brushed, roughness: 0.48 });
   const add = (geo, m, x, y, z, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; room.add(o); return o; };
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   add(box(CW, 740, 460), carcassMat, X, floorY + 450, -250);
@@ -653,12 +677,11 @@ function buildRoomScene() {
     const y = floorY + 817 - FH / 2 - k * (FH + GAP);
     drawerYs.push(y);
     add(box(CW - 2 * GAP, FH, 20), drawerMat, X, y, -10);
-    const rc = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMat);
-    rc.position.set(0, y, 0.08);
-    room.add(rc);
-    roomContacts.push(rc);
+    const rsMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat);
+    rsMesh.position.set(0, y, 0.08);
+    room.add(rsMesh);
+    roomShadows.push(rsMesh);
     const h = new THREE.Mesh(new THREE.BufferGeometry(), mat);
-    h.castShadow = true;
     room.add(h);
     roomHandles.push(h);
   }
@@ -669,24 +692,22 @@ function buildRoomScene() {
   floor.rotation.x = -Math.PI / 2;
   add(box(720, 520, 26), new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.6 }), X + 90, floorY + 1530, -487);
   add(new THREE.PlaneGeometry(660, 460), new THREE.MeshStandardMaterial({ map: art, roughness: 0.9 }), X + 90, floorY + 1530, -473.8, false);
-  const vase = add(new THREE.LatheGeometry([[0, 0], [58, 0], [72, 30], [93, 110], [88, 172], [56, 232], [34, 272], [39, 304], [33, 306]].map(([r, y]) => new THREE.Vector2(r, y)), 72),
+  const vase = add(new THREE.LatheGeometry([[0, 0], [58, 0], [72, 30], [93, 110], [88, 172], [56, 232], [34, 272], [39, 304], [33, 306]].map(([r, y]) => new THREE.Vector2(r, y)), 64),
     new THREE.MeshPhysicalMaterial({ color: 0xe9e2d6, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.2 }), X + 480, floorY + 845, -270);
   vase.material.side = THREE.DoubleSide;
   add(box(255, 34, 185), new THREE.MeshStandardMaterial({ color: 0x5c5247, roughness: 0.8 }), X - 470, floorY + 862, -255).rotation.y = 0.06;
   add(box(238, 28, 172), new THREE.MeshStandardMaterial({ color: 0xb9ac97, roughness: 0.85 }), X - 462, floorY + 893, -262).rotation.y = -0.05;
 
   applySurface(activeSurface);
-  if (geomCache.has(activeId)) applyGeometryToScene(geomCache.get(activeId));
+  if (geomCache.has(activeId)) applyAssetsToScene(geomCache.get(activeId), shadowCache.get(activeId));
 }
 
 // ---- lights ----
 const hemi = new THREE.HemisphereLight(0xfff8ee, 0xb5a893, 0.72);
-const sun = new THREE.DirectionalLight(0xfff6ea, 1.55);
-sun.castShadow = true;
-sun.shadow.mapSize.set(isCoarse ? 1024 : 2048, isCoarse ? 1024 : 2048);
-sun.shadow.radius = 12;
-sun.shadow.blurSamples = isCoarse ? 12 : 16;
-sun.shadow.bias = -0.0002;
+const sun = new THREE.DirectionalLight(0xfff6ea, 1.50);
+sun.castShadow = false;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.bias = -0.0004;
 const rimLight = new THREE.DirectionalLight(0xdbe7ff, 0.55);
 rimLight.position.set(110, 60, -140);
 scene.add(hemi, sun, sun.target, rimLight);
@@ -697,15 +718,30 @@ function placeSun(p, t, half, near, far) {
   sun.shadow.camera.updateProjectionMatrix();
 }
 
-// ---- gzipped binary mesh loader + cache ----
+// ---- asset loaders + caches ----
 const geomCache = new Map();
 const pendingFetch = new Map();
+const shadowCache = new Map();
+const texLoader = new THREE.TextureLoader();
+
+function loadShadowTex(modelId) {
+  if (shadowCache.has(modelId)) return Promise.resolve(shadowCache.get(modelId));
+  return new Promise((resolve) => {
+    texLoader.load(MODELS[modelId].shadowUrl, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      shadowCache.set(modelId, tex);
+      resolve(tex);
+    }, undefined, () => resolve(null));
+  });
+}
+
 async function loadGeometry(modelId) {
   if (geomCache.has(modelId)) return geomCache.get(modelId);
   if (pendingFetch.has(modelId)) return pendingFetch.get(modelId);
   const task = (async () => {
     const m = MODELS[modelId];
-    const resp = await fetch(m.meshUrl);
+    const [resp, _] = await Promise.all([fetch(m.meshUrl), loadShadowTex(modelId)]);
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     let buf;
     if (typeof DecompressionStream === 'function' && resp.body) {
@@ -739,6 +775,7 @@ async function loadGeometry(modelId) {
 
 let activeId = '01';
 let activeSurface = 'stone';
+const handleWorldBox = new THREE.Box3();
 const modelState = () => {
   const m = MODELS[activeId], bmin = m.meta.bmin, bmax = m.meta.bmax;
   const cx = (bmin[0] + bmax[0]) / 2, cy = (bmin[1] + bmax[1]) / 2, cz = (bmin[2] + bmax[2]) / 2;
@@ -746,20 +783,27 @@ const modelState = () => {
   return { m, cx, cy, cz, bw, bh, bd };
 };
 
-// ---- camera, controls, demand-driven render loop ----
+// ---- camera, controls, zero-GC 120fps render loop ----
 const camera = new THREE.PerspectiveCamera(28, 1, 1, 3000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = true;
 controls.screenSpacePanning = true;
 controls.enableDamping = true;
-controls.dampingFactor = 0.08;
+controls.dampingFactor = 0.065;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STUDIO_DIRS = { three: [-0.42, 0.26, 0.87], front: [0, 0, 1], side: [-1, 0, 0], back: [0, 0, -1] };
 
-let rafId = 0;
+// Pre-allocated scratch math objects (zero GC per frame)
+const _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const _sph = new THREE.Spherical(), _plane = new THREE.Plane(), _hitPt = new THREE.Vector3();
+const _boxMin = new THREE.Vector3(), _boxMax = new THREE.Vector3();
+const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
+let stageRect = { left: 0, top: 0, width: 1, height: 1 };
+
+let rafId = 0, inTick = false;
 let tween = null, zoomAnim = null, mode = 'studio', sized = false, autoSpin = false, lastNow = 0, shown = false;
 function requestRender() {
-  if (!rafId && sized) rafId = requestAnimationFrame(tick);
+  if (!inTick && !rafId && sized) rafId = requestAnimationFrame(tick);
 }
 
 function viewPose(mode, name) {
@@ -794,7 +838,7 @@ function goTo(name, instant) {
     camera.position.setFromSpherical(toO).add(to.target); camera.lookAt(to.target);
     requestRender(); return;
   }
-  tween = { fromT, toT: to.target, fromO, toO, t0: performance.now(), dur: 900 };
+  tween = { fromT, toT: to.target, fromO, toO, t0: performance.now(), dur: 850 };
   requestRender();
 }
 
@@ -814,34 +858,33 @@ spinBtn.addEventListener('click', () => {
   if (autoSpin) requestRender();
 });
 
-// ---- zoom & pan ----
+// ---- O(1) zoom & pan (zero mesh raycasting!) ----
 let engaged = false, touchCount = 0, pinchD = 0, gesturing = false, gScale = 1, toastTimer = 0;
 const camDist = () => camera.position.distanceTo(controls.target);
 const clampDist = (d) => THREE.MathUtils.clamp(d, controls.minDistance, controls.maxDistance);
 function setDist(d) {
-  const off = camera.position.clone().sub(controls.target);
-  camera.position.copy(controls.target).add(off.setLength(clampDist(d)));
+  _v0.copy(camera.position).sub(controls.target).setLength(clampDist(d));
+  camera.position.copy(controls.target).add(_v0);
   requestRender();
 }
 function clampTarget() {
   const { bw, bh, cz } = modelState();
-  const boxBound = mode === 'studio'
-    ? new THREE.Box3(V3(-Math.max(70, bw * 0.75), -Math.max(70, bh * 0.75), cz - 40), V3(Math.max(70, bw * 0.75), Math.max(70, bh * 0.75), cz + 40))
-    : new THREE.Box3(V3(-1300, floorY + 40, -480), V3(1300, floorY + 1900, 500));
-  const t = controls.target, d = t.clone().clamp(boxBound.min, boxBound.max).sub(t);
-  if (d.lengthSq() > 0) { t.add(d); camera.position.add(d); }
+  if (mode === 'studio') {
+    const hx = Math.max(70, bw * 0.75), hy = Math.max(70, bh * 0.75);
+    _boxMin.set(-hx, -hy, cz - 40); _boxMax.set(hx, hy, cz + 40);
+  } else {
+    _boxMin.set(-1300, floorY + 40, -480); _boxMax.set(1300, floorY + 1900, 500);
+  }
+  _v0.copy(controls.target).clamp(_boxMin, _boxMax).sub(controls.target);
+  if (_v0.lengthSq() > 0) { controls.target.add(_v0); camera.position.add(_v0); }
 }
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pointUnder(clientX, clientY) {
-  const r = renderer.domElement.getBoundingClientRect();
-  ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  _ndc.set(((clientX - stageRect.left) / stageRect.width) * 2 - 1, -((clientY - stageRect.top) / stageRect.height) * 2 + 1);
   camera.updateMatrixWorld();
-  ray.setFromCamera(ndc, camera);
-  const pick = mode === 'studio' ? [studioHandle, door] : room.children.filter((o) => !roomHandles.includes(o) && !roomContacts.includes(o));
-  const hit = ray.intersectObjects(pick.filter((o) => o.visible), false)[0];
-  if (hit) return hit.point.clone();
-  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(V3(0, 0, 0)), controls.target);
-  return ray.ray.intersectPlane(plane, V3(0, 0, 0)) || controls.target.clone();
+  _ray.setFromCamera(_ndc, camera);
+  if (mode === 'studio' && _ray.ray.intersectBox(handleWorldBox, _hitPt)) return _hitPt.clone();
+  _plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(_v0), controls.target);
+  return _ray.ray.intersectPlane(_plane, _v1.set(0, 0, 0)) ? _v1.clone() : controls.target.clone();
 }
 function zoomAbout(P, f) {
   tween = null; zoomAnim = null; pressView(null);
@@ -855,10 +898,11 @@ function zoomAbout(P, f) {
 }
 function panBy(dx, dy) {
   camera.updateMatrixWorld();
-  const perPx = 2 * camDist() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / renderer.domElement.clientHeight;
-  const move = V3(0, 0, 0).setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(-dx * perPx)
-    .add(V3(0, 0, 0).setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(dy * perPx));
-  camera.position.add(move); controls.target.add(move);
+  const perPx = 2 * camDist() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / stageRect.height;
+  _v0.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(-dx * perPx);
+  _v1.setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(dy * perPx);
+  _v0.add(_v1);
+  camera.position.add(_v0); controls.target.add(_v0);
   clampTarget();
   requestRender();
 }
@@ -873,7 +917,7 @@ function zoomBy(f) {
   tween = null; pressView(null);
   const r0 = camDist(), r1 = clampDist(r0 * f);
   if (reduceMotion) { setDist(r1); return; }
-  zoomAnim = { r0, r1, t0: performance.now(), dur: 260 };
+  zoomAnim = { r0, r1, t0: performance.now(), dur: 240 };
   requestRender();
 }
 document.getElementById('z-in').addEventListener('click', () => zoomBy(0.72));
@@ -885,13 +929,17 @@ function showToast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('on'), 1800);
 }
-stage.addEventListener('pointerdown', () => { engaged = true; }, { capture: true });
+stage.addEventListener('pointerdown', () => {
+  engaged = true;
+  stageRect = renderer.domElement.getBoundingClientRect();
+}, { capture: true });
 stage.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') engaged = false; });
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: null };
 const fingerGap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 const fingerMid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
 let pinchMid = null, pinchAnchor = null;
 function startPinch(t) {
+  stageRect = renderer.domElement.getBoundingClientRect();
   pinchD = fingerGap(t); pinchMid = fingerMid(t); pinchAnchor = pointUnder(...pinchMid);
   tween = null; zoomAnim = null; stopSpin(); pressView(null);
 }
@@ -920,10 +968,11 @@ stage.addEventListener('wheel', (e) => {
   if (!pinch && !engaged) { showToast('Pinch to zoom, or click the view and then scroll'); return; }
   e.preventDefault();
   if (gesturing) return;
+  stageRect = renderer.domElement.getBoundingClientRect();
   const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
   zoomAbout(anchorFor(e.clientX, e.clientY), Math.exp(THREE.MathUtils.clamp(px, -150, 150) * (pinch ? 0.012 : 0.0022)));
 }, { capture: true, passive: false });
-stage.addEventListener('gesturestart', (e) => { e.preventDefault(); gesturing = true; gScale = 1; });
+stage.addEventListener('gesturestart', (e) => { e.preventDefault(); gesturing = true; gScale = 1; stageRect = renderer.domElement.getBoundingClientRect(); });
 stage.addEventListener('gesturechange', (e) => {
   e.preventDefault();
   if (touchCount) return;
@@ -939,6 +988,7 @@ finishButtons.forEach((b) => b.addEventListener('click', () => {
   mat.roughness = f.roughness;
   mat.clearcoat = f.clearcoat;
   mat.clearcoatRoughness = f.clearcoatRoughness;
+  mat.envMapIntensity = f.envMapIntensity;
   finishButtons.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
   requestRender();
 }));
@@ -949,21 +999,15 @@ function applySurface(key) {
   const s = SURFACES[key];
   doorMat.color.setHex(s.color);
   doorMat.map = s.map;
-  doorMat.bumpMap = s.bump;
-  doorMat.bumpScale = s.bump ? 0.35 : 0.0;
   doorMat.roughness = s.roughness;
-  doorMat.clearcoat = s.clearcoat;
   doorMat.needsUpdate = true;
   if (drawerMat) {
-    drawerMat.color.setHex(s.map ? 0xffffff : s.roomColor);
+    drawerMat.color.setHex(s.map ? s.color : s.roomColor);
     drawerMat.map = s.map;
-    drawerMat.bumpMap = s.bump;
-    drawerMat.bumpScale = s.bump ? 0.35 : 0.0;
-    drawerMat.roughness = s.map ? 0.55 : Math.min(0.62, s.roughness);
+    drawerMat.roughness = s.map ? Math.min(0.65, s.roughness) : Math.min(0.62, s.roughness);
     drawerMat.needsUpdate = true;
   }
   surfaceButtons.forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.surface === key)));
-  renderer.shadowMap.needsUpdate = true;
   requestRender();
 }
 surfaceButtons.forEach((b) => b.addEventListener('click', () => applySurface(b.dataset.surface)));
@@ -971,9 +1015,8 @@ surfaceButtons.forEach((b) => b.addEventListener('click', () => applySurface(b.d
 const doorBtn = document.getElementById('door-toggle');
 doorBtn.addEventListener('click', () => {
   door.visible = !door.visible;
-  studioContact.visible = door.visible;
+  studioShadow.visible = door.visible;
   doorBtn.setAttribute('aria-pressed', String(door.visible));
-  renderer.shadowMap.needsUpdate = true;
   requestRender();
 });
 
@@ -985,14 +1028,17 @@ function updateSceneControls(instant, resetPose = true) {
   if (!isStudio && !roomBuilt) buildRoomScene();
   studio.visible = isStudio; room.visible = !isStudio;
   scene.environment = isStudio ? envStudio : envRoom;
-  scene.background = isStudio ? null : new THREE.Color(0xd9d0c3);
+  scene.background.setHex(isStudio ? studioBgColor() : 0xd9d0c3);
   renderer.toneMappingExposure = isStudio ? 1.06 : 0.98;
-  hemi.intensity = isStudio ? 0.72 : 0.32;
-  sun.intensity = isStudio ? 1.55 : 2.55;
+  renderer.shadowMap.enabled = !isStudio;
+  sun.castShadow = !isStudio;
+  hemi.intensity = isStudio ? 0.72 : 0.34;
+  sun.intensity = isStudio ? 1.50 : 2.55;
   rimLight.visible = isStudio;
-  const studioHalf = Math.max(85, Math.max(bw, bh) * 0.9);
-  if (isStudio) placeSun(V3(-75, 120, 155), V3(0, 0, cz), studioHalf, 20, 460);
-  else placeSun(V3(-1700, floorY + 2300, 1500), V3(0, floorY + 500, -250), 1250, 100, 7000);
+  if (!isStudio) {
+    placeSun(V3(-1700, floorY + 2300, 1500), V3(0, floorY + 500, -250), 1250, 100, 7000);
+    renderer.shadowMap.needsUpdate = true;
+  }
   camera.near = isStudio ? 1 : 5; camera.far = isStudio ? 3000 : 20000; camera.updateProjectionMatrix();
   Object.assign(controls, isStudio
     ? { minDistance: 105, maxDistance: Math.max(650, bw * 5.5), minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, maxPolarAngle: Math.PI }
@@ -1003,7 +1049,6 @@ function updateSceneControls(instant, resetPose = true) {
   spinBtn.hidden = !isStudio;
   if (!isStudio) stopSpin();
   sceneButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scene === mode)));
-  renderer.shadowMap.needsUpdate = true;
   if (resetPose) {
     const first = isStudio ? 'three' : 'standing';
     pressView(first); goTo(first, instant);
@@ -1016,23 +1061,34 @@ function setMode(m, instant) {
 }
 sceneButtons.forEach((b) => b.addEventListener('click', () => { if (b.dataset.scene !== mode) setMode(b.dataset.scene); }));
 
-// ---- model switching & geometry sync ----
+// ---- model switching & geometry/shadow sync ----
 const modelButtons = [...document.querySelectorAll('[data-model]')];
 let loadToken = 0;
 
-function applyGeometryToScene(geom) {
-  const { cx, cy, bw, bh } = modelState();
+function applyAssetsToScene(geom, shTex) {
+  const { m, cx, cy, bw, bh, bd } = modelState();
   studioHandle.geometry = geom;
   studioHandle.position.set(-cx, -cy, 0);
-  studioContact.scale.set(bw * 1.45, bh * 1.45, 1);
+  handleWorldBox.min.set(-bw / 2, -bh / 2, 0);
+  handleWorldBox.max.set(bw / 2, bh / 2, bd);
+
+  const [sx0, sy0, sw, sh] = m.shadowRect;
+  const scx = sx0 + sw / 2 - cx, scy = sy0 + sh / 2 - cy;
+  if (shTex) { shadowMat.map = shTex; shadowMat.needsUpdate = true; }
+  studioShadow.position.set(scx, scy, 0.04);
+  studioShadow.scale.set(sw, sh, 1);
+
   if (roomBuilt) {
     roomHandles.forEach((h, i) => {
       h.geometry = geom;
       h.position.set(-cx, drawerYs[i] - cy, 0);
     });
-    roomContacts.forEach((rc) => rc.scale.set(bw * 1.45, bh * 1.45, 1));
+    roomShadows.forEach((rs, i) => {
+      rs.position.set(scx, drawerYs[i] + scy, 0.08);
+      rs.scale.set(sw, sh, 1);
+    });
+    renderer.shadowMap.needsUpdate = true;
   }
-  renderer.shadowMap.needsUpdate = true;
 }
 
 function renderModelMeta(m) {
@@ -1071,7 +1127,7 @@ async function selectModel(id, instant = false, pushHash = true) {
   try {
     const geom = await loadGeometry(id);
     if (tok !== loadToken) return;
-    applyGeometryToScene(geom);
+    applyAssetsToScene(geom, shadowCache.get(id));
     statusEl.hidden = true;
     if (sized) updateSceneControls(instant, true);
     requestRender();
@@ -1101,11 +1157,11 @@ window.addEventListener('keydown', (e) => {
 // ---- masthead actions (theme toggle + copy link) ----
 document.getElementById('theme-toggle').addEventListener('click', () => {
   const root = document.documentElement;
-  const sysDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const cur = root.getAttribute('data-theme') || (sysDark ? 'dark' : 'light');
+  const cur = isDarkMode() ? 'dark' : 'light';
   const next = cur === 'dark' ? 'light' : 'dark';
   root.setAttribute('data-theme', next);
   try { localStorage.setItem('otlika-theme', next); } catch (_) {}
+  if (mode === 'studio') { scene.background.setHex(studioBgColor()); requestRender(); }
 });
 document.getElementById('copy-link').addEventListener('click', async () => {
   const url = `${location.origin}${location.pathname}#model-${activeId}`;
@@ -1116,7 +1172,6 @@ document.getElementById('copy-link').addEventListener('click', async () => {
 const initMatch = location.hash.match(/^#model-(0[1-5])$/);
 await selectModel(initMatch ? initMatch[1] : '01', true, false);
 
-// Idle prefetch remaining models + room scene after initial studio paint
 const idlePrefetch = () => {
   Object.keys(MODELS).forEach((id) => { if (id !== activeId) loadGeometry(id).catch(() => {}); });
 };
@@ -1127,6 +1182,7 @@ new ResizeObserver(() => {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
   renderer.setSize(w, h, false);
+  stageRect = renderer.domElement.getBoundingClientRect();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   if (!sized) { sized = true; updateSceneControls(true, true); }
@@ -1137,6 +1193,7 @@ const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 function tick(now) {
   rafId = 0;
   if (!sized) return;
+  inTick = true;
   let active = false;
   const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0;
   lastNow = now;
@@ -1144,8 +1201,8 @@ function tick(now) {
   if (tween) {
     const k = Math.min(1, (now - tween.t0) / tween.dur), e = ease(k), a = tween.fromO, b = tween.toO;
     controls.target.lerpVectors(tween.fromT, tween.toT, e);
-    const sph = new THREE.Spherical(a.radius * Math.pow(b.radius / a.radius, e), a.phi + (b.phi - a.phi) * e, a.theta + (b.theta - a.theta) * e);
-    camera.position.setFromSpherical(sph).add(controls.target);
+    _sph.set(a.radius * Math.pow(b.radius / a.radius, e), a.phi + (b.phi - a.phi) * e, a.theta + (b.theta - a.theta) * e);
+    camera.position.setFromSpherical(_sph).add(controls.target);
     camera.lookAt(controls.target);
     if (k < 1) active = true; else tween = null;
   } else {
@@ -1155,16 +1212,17 @@ function tick(now) {
       if (k < 1) active = true; else zoomAnim = null;
     }
     if (autoSpin && mode === 'studio') {
-      const off = camera.position.clone().sub(controls.target);
-      const sph = new THREE.Spherical().setFromVector3(off);
-      sph.theta += 0.22 * dt;
-      camera.position.setFromSpherical(sph).add(controls.target);
+      _v0.copy(camera.position).sub(controls.target);
+      _sph.setFromVector3(_v0);
+      _sph.theta += 0.22 * dt;
+      camera.position.setFromSpherical(_sph).add(controls.target);
       camera.lookAt(controls.target);
       active = true;
     }
     if (controls.update()) { clampTarget(); active = true; }
   }
   renderer.render(scene, camera);
+  inTick = false;
   if (!shown) { shown = true; if (geomCache.has(activeId)) statusEl.hidden = true; }
   if (active) rafId = requestAnimationFrame(tick);
 }

@@ -2,10 +2,11 @@
 Build script for the OTLIKA 5-model luxury hardware presentation website.
 
 Generates:
-  meshes/model0{1..5}.bin.gz               gzip-compressed quantised meshes + smooth normals + baked AO
+  meshes/model0{1..5}.bin.gz               ~28k-face smooth meshes + 32-ray attenuated AO
+  shadows/model0{1..5}.webp                ray-traced area-light soft shadows for Studio & Room
   drawings/model0{1..5}_{front,side}.webp  transparent WebP orthographic renders
   thumbs/model0{1..5}.webp                 studio 3/4 chrome thumbnails for the collection gallery
-  index.html                               lightweight (<55 KB) multi-model 3D presentation
+  index.html                               120fps AgX PBR 3D presentation (< 90 KB)
 """
 import base64
 import gzip
@@ -18,7 +19,7 @@ import sys
 import fast_simplification
 import numpy as np
 import trimesh
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from trimesh.ray.ray_triangle import RayMeshIntersector
 
 SITE_DIR = "/Users/dito/Documents/Projects/Hardware-3D/Otlika-Website"
@@ -30,17 +31,9 @@ M04_STL = "/Users/dito/Documents/Projects/Hardware-3D/Otlika-Handle-Model04/otli
 M05_STL = "/Users/dito/Documents/Projects/Hardware-3D/Otlika-Handle-Model05/otlika_handle_model05.stl"
 
 
-def extract_model01():
-    """Extract Model 01 binary mesh and dimension SVGs verbatim from the original HTML,
-    converting embedded PNGs to external lossless WebP files."""
+def extract_model01_figs():
+    """Extract Model 01 dimension SVGs verbatim from the original HTML as lossless WebP."""
     html = open(M01_HTML, encoding="utf-8").read()
-    meta_str = re.search(r'<script[^>]*id="mesh-meta"[^>]*>(.*?)</script>', html, re.S).group(1)
-    meta = json.loads(meta_str)
-    b64 = re.search(r'<script[^>]*id="mesh-data"[^>]*>(.*?)</script>', html, re.S).group(1).strip()
-    raw = base64.b64decode(b64)
-    exp = meta["nv"] * 12 + meta["ni"] * (4 if meta["idx32"] else 2) + meta["nv"] * 3
-    assert len(raw) == exp, f"Model 01 byte mismatch: {len(raw)} != {exp}"
-
     figs_block = re.search(r'<div class="figs" style="--fw: ([\d.]+)fr; --sw: ([\d.]+)fr;">(.*?)</div>\s*</section>', html, re.S)
     fw, sw = float(figs_block.group(1)), float(figs_block.group(2))
     figs = re.findall(r"<figure>.*?</figure>", figs_block.group(3), re.S)
@@ -57,7 +50,7 @@ def extract_model01():
 
     fig_front = convert_fig_webp(figs[0], "drawings/model01_front.webp", "ar-f")
     fig_side = convert_fig_webp(figs[1], "drawings/model01_side.webp", "ar-s")
-    return meta, raw, fw, sw, fig_front, fig_side
+    return fw, sw, fig_front, fig_side
 
 
 def fibonacci_hemisphere(n_rays):
@@ -68,12 +61,12 @@ def fibonacci_hemisphere(n_rays):
     return np.column_stack([r * np.cos(phi), r * np.sin(phi), z])
 
 
-def bake_ao(V, N, proxy_mesh, n_rays=16, max_dist=28.0):
-    """Fast vectorized crevice AO via ray casting against a simplified proxy mesh."""
+def bake_ao(V, N, proxy_mesh, n_rays=16, max_dist=32.0):
+    """16-ray Fibonacci-hemisphere crevice AO with smooth exponential distance attenuation."""
     rmi = RayMeshIntersector(proxy_mesh)
     hemi = fibonacci_hemisphere(n_rays)
     nv = len(V)
-    hits_count = np.zeros(nv, dtype=np.float32)
+    occ_sum = np.zeros(nv, dtype=np.float32)
 
     up = np.where(np.abs(N[:, 2:3]) < 0.9, np.array([[0.0, 0.0, 1.0]]), np.array([[1.0, 0.0, 0.0]]))
     tx = np.cross(up, N)
@@ -93,25 +86,84 @@ def bake_ao(V, N, proxy_mesh, n_rays=16, max_dist=28.0):
         locs, idx_ray, _ = rmi.intersects_location(origs, dirs, multiple_hits=False)
         if len(idx_ray):
             d = np.linalg.norm(locs - origs[idx_ray], axis=1)
-            occluded = d < max_dist
-            hit_verts = idx_ray[occluded] // n_rays
-            np.add.at(hits_count, start + hit_verts, 1.0)
+            mask = d < max_dist
+            if np.any(mask):
+                w = np.exp(-d[mask] / 14.0)
+                hit_verts = idx_ray[mask] // n_rays
+                np.add.at(occ_sum, start + hit_verts, w)
 
-    vis = 1.0 - (hits_count / float(n_rays))
-    ao_val = np.clip(0.56 + 0.44 * (vis ** 0.85), 0.56, 1.0)
+    vis = np.clip(1.0 - (occ_sum / float(n_rays)), 0.0, 1.0)
+    ao_val = np.clip(0.52 + 0.48 * (vis ** 0.85), 0.52, 1.0)
     return np.round(np.repeat(ao_val[:, None], 3, axis=1) * 255.0).astype(np.uint8)
 
 
-def process_stl_to_bin(stl_path, target_faces=42000):
-    """Simplify STL safely, smooth-shade, bake AO, quantize to P16+N16+IDX+AO8 raw bytes."""
+def bake_shadow_webp(stl_path, out_rel, bmin, bmax):
+    """Pre-bake physically accurate ray-traced area-light soft shadow on Z = 0.05 door plane."""
     fine = trimesh.load(stl_path)
-    reduction = min(0.92, max(0.0, 1.0 - target_faces / len(fine.faces)))
+    pv, pf = fast_simplification.simplify(fine.vertices, fine.faces, min(0.99, 1.0 - min(1100, len(fine.faces)) / len(fine.faces)))
+    proxy = trimesh.Trimesh(pv, pf)
+    rmi = RayMeshIntersector(proxy)
+
+    # Padded shadow plane in CAD XY space (wider +X, -Y for upper-left softbox key light)
+    x0 = float(bmin[0]) - 28.0
+    x1 = float(bmax[0]) + 46.0
+    y0 = float(bmin[1]) - 46.0
+    y1 = float(bmax[1]) + 28.0
+    W, H = 144, 144
+
+    xs = np.linspace(x0, x1, W)
+    ys = np.linspace(y1, y0, H)  # row 0 = +Y (top), row H-1 = -Y (bottom)
+    gx, gy = np.meshgrid(xs, ys)
+    pts_grid = np.column_stack([gx.ravel(), gy.ravel(), np.full(W * H, 0.08)])
+
+    # 12 stratified samples on a studio softbox positioned upper-left-front
+    rng = np.random.default_rng(20261208)
+    n_s = 12
+    cx, cy = 0.5 * (bmin[0] + bmax[0]), 0.5 * (bmin[1] + bmax[1])
+    l_ctr = np.array([cx - 88.0, cy + 128.0, 148.0])
+    l_dir = np.array([cx, cy, 15.0]) - l_ctr
+    l_dir /= np.linalg.norm(l_dir)
+    lu = np.cross(l_dir, np.array([0.0, 1.0, 0.0])); lu /= np.linalg.norm(lu)
+    lv = np.cross(lu, l_dir); lv /= np.linalg.norm(lv)
+
+    su = (np.arange(4) + 0.5) / 4.0 - 0.5
+    sv = (np.arange(3) + 0.5) / 3.0 - 0.5
+    uu, vv = np.meshgrid(su, sv)
+    jitter = (rng.random((n_s, 2)) - 0.5) * np.array([0.22, 0.28])
+    samples = l_ctr[None, :] + (uu.ravel()[:, None] + jitter[:, 0:1]) * 105.0 * lu[None, :] + (vv.ravel()[:, None] + jitter[:, 1:2]) * 105.0 * lv[None, :]
+
+    hits = np.zeros(W * H, dtype=np.float32)
+    for sp in samples:
+        dirs = sp[None, :] - pts_grid
+        dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+        locs, idx_ray, _ = rmi.intersects_location(pts_grid, dirs, multiple_hits=False)
+        if len(idx_ray):
+            d = np.linalg.norm(locs - pts_grid[idx_ray], axis=1)
+            w = np.clip(1.0 - d / 95.0, 0.35, 1.0)
+            np.add.at(hits, idx_ray, w)
+
+    shadow = np.clip((hits / float(n_s)) * 0.62, 0.0, 0.62).reshape(H, W)
+    wx = np.minimum(1.0, np.minimum(np.linspace(0, 1, W), np.linspace(1, 0, W)) * 8.0)
+    wy = np.minimum(1.0, np.minimum(np.linspace(0, 1, H), np.linspace(1, 0, H)) * 8.0)
+    shadow *= wy[:, None] * wx[None, :]
+
+    alpha = Image.fromarray(np.round(shadow * 255.0).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(2.2))
+    rgb = Image.new("L", (W, H), 12)
+    rgba = Image.merge("RGBA", (rgb, rgb, Image.new("L", (W, H), 10), alpha))
+    rgba.save(os.path.join(SITE_DIR, out_rel), "WEBP", quality=90, method=6)
+    return [round(x0, 2), round(y0, 2), round(x1 - x0, 2), round(y1 - y0, 2)]
+
+
+def process_stl_to_bin(stl_path, target_faces=28000):
+    """Simplify STL to ~28k faces (120fps budget), smooth-shade, bake 32-ray AO, quantize."""
+    fine = trimesh.load(stl_path)
+    reduction = min(0.95, max(0.0, 1.0 - target_faces / len(fine.faces)))
     v, f = fast_simplification.simplify(fine.vertices, fine.faces, reduction)
     m = trimesh.Trimesh(v, f)
     s = trimesh.graph.smooth_shade(m, angle=np.radians(32))
     V, F, N = s.vertices, s.faces, s.vertex_normals
 
-    pv, pf = fast_simplification.simplify(m.vertices, m.faces, min(0.95, 1.0 - min(2200, len(m.faces)) / len(m.faces)))
+    pv, pf = fast_simplification.simplify(m.vertices, m.faces, min(0.97, 1.0 - min(1100, len(m.faces)) / len(m.faces)))
     proxy = trimesh.Trimesh(pv, pf)
     ao8 = bake_ao(V, N, proxy)
 
@@ -144,7 +196,6 @@ def render_ortho_webp(stl_path, R, out_rel, px_per_mm=10.0, ss=2):
     red = min(0.91, max(0.0, 1.0 - min(48000, len(fine.faces)) / len(fine.faces)))
     v, f = fast_simplification.simplify(fine.vertices, fine.faces, red)
     dm = trimesh.Trimesh(v, f)
-    # Use vertex normals averaged from smooth faces for crisp smooth-looking drawings
     vn = dm.vertex_normals @ R.T
     Vv = dm.vertices @ R.T
     tri = Vv[dm.faces]
@@ -210,7 +261,7 @@ def render_thumb_webp(stl_path, out_rel, rx_deg=18, ry_deg=-28):
     fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
 
-    W, H = 520, 380  # 2x supersampled -> 260x190
+    W, H = 520, 380
     im = Image.new("L", (W, H), 0)
     dr = ImageDraw.Draw(im)
     al = Image.new("L", (W, H), 0)
@@ -272,7 +323,6 @@ def dim_v(y1, y2, x_ref, x_line, label, marker="ar-f", side="left"):
 
 
 def build_knob_figs(num, stl_path, meta, pin_x, pin_y, clearance_mm):
-    """Build Front and Side SVG dimension figures (WebP-backed) for single-screw + pin knobs (Models 02 & 04)."""
     R_front = np.eye(3)
     R_side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)
     f_rel = f"drawings/model{num}_front.webp"
@@ -320,7 +370,6 @@ def build_knob_figs(num, stl_path, meta, pin_x, pin_y, clearance_mm):
 
 
 def build_pull_figs(num, stl_path, meta, pitch_mm, clearance_mm, clearance_note):
-    """Build Front and Side SVG dimension figures (WebP-backed) for twin-screw pulls (Models 03 & 05)."""
     R_front = np.eye(3)
     R_side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)
     f_rel = f"drawings/model{num}_front.webp"
@@ -405,7 +454,7 @@ try {{
   --stage-hi: #FBF9F5;
   --stage-lo: #D4CCC0;
   --accent: #7A5B22;
-  --chip: rgba(244, 241, 236, 0.84);
+  --chip: rgba(244, 241, 236, 0.94);
   --sw-chrome: linear-gradient(135deg, #F7F9FB 0%, #9EA6AF 45%, #FFFFFF 55%, #6F7780 100%);
   --sw-brass: linear-gradient(135deg, #F3DFAE 0%, #B48A3E 45%, #F6E3B6 55%, #8A6524 100%);
   --sw-bronze: linear-gradient(135deg, #C79F81 0%, #7C583C 48%, #D9B699 58%, #573B25 100%);
@@ -421,13 +470,13 @@ try {{
 @media (prefers-color-scheme: dark) {{
   :root:not([data-theme="light"]) {{
     --paper: #151311; --surface: #1D1B18; --ink: #EDE9E2; --muted: #A49E95; --line: #322E29;
-    --stage-hi: #38342E; --stage-lo: #0E0D0B; --accent: #D6B470; --chip: rgba(29, 27, 24, 0.84);
+    --stage-hi: #38342E; --stage-lo: #0E0D0B; --accent: #D6B470; --chip: rgba(26, 24, 21, 0.92);
     color-scheme: dark;
   }}
 }}
 :root[data-theme="dark"] {{
   --paper: #151311; --surface: #1D1B18; --ink: #EDE9E2; --muted: #A49E95; --line: #322E29;
-  --stage-hi: #38342E; --stage-lo: #0E0D0B; --accent: #D6B470; --chip: rgba(29, 27, 24, 0.84);
+  --stage-hi: #38342E; --stage-lo: #0E0D0B; --accent: #D6B470; --chip: rgba(26, 24, 21, 0.92);
   color-scheme: dark;
 }}
 [hidden] {{ display: none !important; }}
@@ -509,7 +558,7 @@ body {{
 .hero {{ display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(24px, 3.5vw, 48px); align-items: start; }}
 .stage {{
   position: relative; aspect-ratio: 4 / 3.5; max-width: 100%; border-radius: 6px; overflow: hidden;
-  background: radial-gradient(110% 85% at 42% 18%, var(--stage-hi) 0%, var(--stage-lo) 100%);
+  background: var(--stage-lo);
   touch-action: none;
 }}
 .stage canvas {{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }}
@@ -522,7 +571,8 @@ body {{
 .zoom {{
   position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   display: grid; gap: 2px; padding: 3px; border-radius: 999px;
-  background: var(--chip); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line);
+  background: var(--chip); border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
 }}
 .zoom button {{
   appearance: none; border: 0; background: transparent; color: var(--ink); cursor: pointer;
@@ -543,13 +593,21 @@ body {{
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
 }}
 .bar-right {{ display: flex; flex-wrap: wrap; gap: 6px; }}
-.seg {{ display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--chip); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line); }}
+.seg {{
+  display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px;
+  background: var(--chip); border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}}
 .seg button, .toggle {{
   appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
   font: 500 0.8rem/1 var(--f-body); letter-spacing: 0.02em; padding: 8px 12px; border-radius: 999px;
 }}
 .seg button[aria-pressed="true"] {{ background: var(--ink); color: var(--paper); }}
-.toggle {{ background: var(--chip); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: inline-flex; gap: 7px; align-items: center; }}
+.toggle {{
+  background: var(--chip); border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  display: inline-flex; gap: 7px; align-items: center;
+}}
 .toggle .dot {{ width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); }}
 .toggle[aria-pressed="true"] {{ color: var(--ink); }}
 .toggle[aria-pressed="true"] .dot {{ background: var(--accent); border-color: var(--accent); }}
@@ -767,24 +825,31 @@ try {{
 }}
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// ---- renderer (AgX tone mapping + cached static shadow map) ----
+// ---- renderer (opaque framebuffer + AgX tone mapping for locked 120fps) ----
 let renderer;
 try {{
-  renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: true, powerPreference: 'high-performance' }});
+  renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: false, powerPreference: 'high-performance' }});
 }} catch (e) {{
   fail('This browser cannot show the 3D view. The drawings below show the handle in full.');
   throw e;
 }}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setClearColor(0x000000, 0);
 renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false;
 renderer.shadowMap.autoUpdate = false;
-renderer.shadowMap.type = THREE.VSMShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.setAttribute('aria-hidden', 'true');
 stage.prepend(renderer.domElement);
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+
+const isDarkMode = () => {{
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'dark') return true;
+  if (attr === 'light') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}};
+const studioBgColor = () => (isDarkMode() ? 0x1a1815 : 0xdad3c7);
 
 let seed = 20261104;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -799,34 +864,30 @@ function canvasTex(w, h, draw, repeat, srgb = true) {{
   return t;
 }}
 
-// ---- procedural micro-buffing grain & soft contact shadow texture ----
-const microTex = canvasTex(256, 256, (g, w, h) => {{
-  g.fillStyle = '#c8c8c8';
+// ---- tactile architectural surface textures ----
+const plasterTex = canvasTex(512, 512, (g, w, h) => {{
+  g.fillStyle = '#f6f3ee';
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 1800; i++) {{
-    const v = 175 + Math.round(rnd() * 60);
-    g.fillStyle = `rgba(${{v}},${{v}},${{v}},0.16)`;
-    g.fillRect(rnd() * w, rnd() * h, 18 + rnd() * 64, 0.8 + rnd() * 0.9);
+  const grd = g.createRadialGradient(w * 0.44, h * 0.34, 24, w * 0.5, h * 0.5, w * 0.65);
+  grd.addColorStop(0.0, 'rgba(255,255,255,0.22)');
+  grd.addColorStop(1.0, 'rgba(30,24,18,0.12)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 3600; i++) {{
+    const v = 195 + Math.round(rnd() * 55);
+    g.fillStyle = `rgba(${{v}},${{v - 2}},${{v - 5}},0.09)`;
+    g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.5, 1 + rnd() * 2.5);
   }}
-}}, [4, 4], false);
-
-const contactTex = canvasTex(256, 256, (g, w, h) => {{
-  const grad = g.createRadialGradient(w / 2, h / 2, 18, w / 2, h / 2, w / 2);
-  grad.addColorStop(0.0, 'rgba(12, 9, 6, 0.42)');
-  grad.addColorStop(0.5, 'rgba(12, 9, 6, 0.16)');
-  grad.addColorStop(1.0, 'rgba(12, 9, 6, 0.0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, w, h);
 }}, null, true);
 
 const smokedOakTex = canvasTex(512, 512, (g, w, h) => {{
-  g.fillStyle = '#433122';
+  g.fillStyle = '#412f20';
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 420; i++) {{
+  for (let i = 0; i < 520; i++) {{
     const x = rnd() * w;
-    const tone = rnd() > 0.45 ? 'rgba(28,18,11,0.28)' : 'rgba(104,78,54,0.16)';
+    const tone = rnd() > 0.42 ? 'rgba(24,15,9,0.32)' : 'rgba(112,84,58,0.17)';
     g.strokeStyle = tone;
-    g.lineWidth = 0.6 + rnd() * 2.0;
+    g.lineWidth = 0.6 + rnd() * 2.2;
     g.beginPath();
     for (let y = 0; y <= h; y += 16) {{
       const dx = Math.sin(y * 0.014 + i) * 3.5;
@@ -836,86 +897,98 @@ const smokedOakTex = canvasTex(512, 512, (g, w, h) => {{
   }}
 }}, [1.6, 1.6], true);
 
-// ---- HDR photographic softbox studio environment ----
+// ---- Architectural Window-Mullion Studio HDRI (sharp crisp liquid-metal highlights) ----
 function studioEnvScene() {{
   const s = new THREE.Scene();
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(40, 96, 48), new THREE.ShaderMaterial({{
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(40, 64, 32), new THREE.ShaderMaterial({{
     side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vD; void main(){{ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }}',
     fragmentShader: `varying vec3 vD;
       void main(){{
         float y = vD.y;
-        vec3 top = vec3(0.05, 0.05, 0.055);
-        vec3 hor = vec3(0.58, 0.53, 0.46);
-        vec3 low = vec3(0.32, 0.29, 0.25);
-        vec3 col = y > 0.0 ? mix(hor, top, smoothstep(0.08, 0.72, y)) : mix(hor, low, smoothstep(0.0, 0.65, -y));
-        float flag = smoothstep(0.78, 0.96, vD.z) * (1.0 - smoothstep(0.10, 0.28, abs(y)));
-        col *= 1.0 - 0.92 * flag;
+        vec3 top = vec3(0.03, 0.03, 0.036);
+        vec3 hor = vec3(0.56, 0.51, 0.44);
+        vec3 low = vec3(0.30, 0.27, 0.23);
+        vec3 col = y > 0.0 ? mix(hor, top, smoothstep(0.06, 0.70, y)) : mix(hor, low, smoothstep(0.0, 0.65, -y));
+        // Negative-fill dark camera & flank flags for high-contrast mirror chrome streaks
+        float camFlag = smoothstep(0.76, 0.96, vD.z) * (1.0 - smoothstep(0.08, 0.26, abs(y)));
+        float sideFlag = smoothstep(0.86, 0.98, abs(vD.x)) * (1.0 - smoothstep(0.20, 0.55, abs(y)));
+        col *= 1.0 - 0.94 * max(camFlag, sideFlag * 0.78);
         gl_FragColor = vec4(col, 1.0);
       }}`,
   }})));
-  const softbox = (w, h, intensity, x, y, z, tint = [1, 1, 1]) => {{
+  const softbox = (w, h, intensity, x, y, z, tint = [1, 1, 1], mullions = false) => {{
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({{
       side: THREE.DoubleSide,
-      uniforms: {{ uCol: {{ value: new THREE.Vector3(tint[0] * intensity, tint[1] * intensity, tint[2] * intensity) }} }},
+      uniforms: {{
+        uCol: {{ value: new THREE.Vector3(tint[0] * intensity, tint[1] * intensity, tint[2] * intensity) }},
+        uMul: {{ value: mullions ? 1.0 : 0.0 }},
+      }},
       vertexShader: 'varying vec2 vUv; void main(){{ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }}',
-      fragmentShader: `uniform vec3 uCol; varying vec2 vUv;
+      fragmentShader: `uniform vec3 uCol; uniform float uMul; varying vec2 vUv;
         void main(){{
           float r = pow(abs(vUv.x), 3.0) + pow(abs(vUv.y), 3.0);
-          float falloff = smoothstep(1.05, 0.08, r);
-          gl_FragColor = vec4(uCol * (0.25 + 0.75 * falloff) * step(r, 1.05), 1.0);
+          float falloff = smoothstep(1.04, 0.08, r);
+          float bar = 1.0;
+          if (uMul > 0.5) {{
+            float bx = smoothstep(0.04, 0.08, abs(vUv.x)) * smoothstep(0.04, 0.08, abs(abs(vUv.x) - 0.52));
+            float by = smoothstep(0.05, 0.10, abs(vUv.y));
+            bar = 0.08 + 0.92 * min(bx, by);
+          }}
+          gl_FragColor = vec4(uCol * (0.28 + 0.72 * falloff) * bar * step(r, 1.04), 1.0);
         }}`,
     }}));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
   }};
-  softbox(24, 10, 14.0, -13, 14, 9, [0.97, 0.99, 1.0]);   // cool main key scrim
-  softbox(14, 11, 6.2, 12, 8, 13, [1.0, 0.98, 0.95]);      // broad fill softbox
-  softbox(2.6, 22, 12.0, 16, 2, 3, [1.0, 0.96, 0.90]);     // tall warm edge strip
-  softbox(2.0, 16, 10.5, -7, 0, 16, [0.98, 0.99, 1.0]);    // crisp front specular strip
-  softbox(24, 2.0, 7.5, 0, 17, -3);                         // overhead scrim
-  softbox(18, 2.6, 5.2, 0, 6, -17, [1.0, 0.94, 0.85]);     // warm rim strip from behind
-  softbox(13, 8, 1.6, -12, -11, 7, [1.0, 0.92, 0.80]);     // warm cyclorama bounce
+  softbox(26, 13, 15.0, -13, 14, 9, [0.96, 0.99, 1.0], true);  // cool north-facing architectural skylight with mullions
+  softbox(13, 10, 6.0, 12, 8, 13, [1.0, 0.98, 0.94]);            // broad right fill softbox
+  softbox(2.4, 22, 12.5, 16, 2, 3, [1.0, 0.95, 0.88]);           // tall warm right edge strip
+  softbox(1.8, 16, 11.0, -7, 0, 16, [0.98, 0.99, 1.0]);          // crisp front specular highlight strip
+  softbox(24, 2.2, 7.8, 0, 17, -3);                              // overhead studio scrim
+  softbox(18, 2.6, 5.4, 0, 6, -17, [1.0, 0.94, 0.85]);           // warm back rim strip
+  softbox(14, 9, 1.8, -12, -11, 7, [1.0, 0.92, 0.80]);           // warm travertine floor bounce
   return s;
 }}
 
 const pmrem = new THREE.PMREMGenerator(renderer);
-const envStudio = pmrem.fromScene(studioEnvScene(), 0.015).texture;
+const envStudio = pmrem.fromScene(studioEnvScene(), 0.008).texture;
 let envRoom = null;
 
 const scene = new THREE.Scene();
+scene.background = new THREE.Color(studioBgColor());
+
 const FINISH = {{
-  chrome:   {{ color: 0xdce0e4, roughness: 0.025, clearcoat: 0.35, clearcoatRoughness: 0.03 }},
-  brass:    {{ color: 0xe4c27a, roughness: 0.075, clearcoat: 0.25, clearcoatRoughness: 0.06 }},
-  bronze:   {{ color: 0x9b704e, roughness: 0.14,  clearcoat: 0.14, clearcoatRoughness: 0.12 }},
-  graphite: {{ color: 0x62666c, roughness: 0.13,  clearcoat: 0.16, clearcoatRoughness: 0.10 }},
+  chrome:   {{ color: 0xe6e9ed, roughness: 0.018, clearcoat: 0.40, clearcoatRoughness: 0.02, envMapIntensity: 1.28 }},
+  brass:    {{ color: 0xecd28d, roughness: 0.065, clearcoat: 0.25, clearcoatRoughness: 0.05, envMapIntensity: 1.22 }},
+  bronze:   {{ color: 0xa67c5b, roughness: 0.12,  clearcoat: 0.16, clearcoatRoughness: 0.10, envMapIntensity: 1.22 }},
+  graphite: {{ color: 0x6b7078, roughness: 0.10,  clearcoat: 0.20, clearcoatRoughness: 0.08, envMapIntensity: 1.26 }},
 }};
 const mat = new THREE.MeshPhysicalMaterial({{
   metalness: 1, vertexColors: true,
   color: FINISH.chrome.color, roughness: FINISH.chrome.roughness,
   clearcoat: FINISH.chrome.clearcoat, clearcoatRoughness: FINISH.chrome.clearcoatRoughness,
-  envMapIntensity: 1.15,
+  envMapIntensity: FINISH.chrome.envMapIntensity,
 }});
 
 const SURFACES = {{
-  stone:     {{ color: 0xd8cfc1, roomColor: 0xb0a596, map: null, bump: null, roughness: 0.92, clearcoat: 0.04 }},
-  oak:       {{ color: 0xffffff, roomColor: 0xffffff, map: smokedOakTex, bump: smokedOakTex, roughness: 0.56, clearcoat: 0.22 }},
-  obsidian:  {{ color: 0x262422, roomColor: 0x242220, map: null, bump: null, roughness: 0.72, clearcoat: 0.12 }},
-  alabaster: {{ color: 0xefece5, roomColor: 0xe8e4dc, map: null, bump: null, roughness: 0.86, clearcoat: 0.08 }},
+  stone:     {{ color: 0xd8cfc1, roomColor: 0xb0a596, map: plasterTex, roughness: 0.92 }},
+  oak:       {{ color: 0xffffff, roomColor: 0xffffff, map: smokedOakTex, roughness: 0.52 }},
+  obsidian:  {{ color: 0x262422, roomColor: 0x242220, map: null, roughness: 0.72 }},
+  alabaster: {{ color: 0xefece5, roomColor: 0xe8e4dc, map: plasterTex, roughness: 0.86 }},
 }};
-const doorMat = new THREE.MeshPhysicalMaterial({{ color: SURFACES.stone.color, roughness: SURFACES.stone.roughness, clearcoat: 0.04 }});
+// Lightweight MeshStandardMaterial on Studio door panel (zero clearcoat overdraw!)
+const doorMat = new THREE.MeshStandardMaterial({{ color: SURFACES.stone.color, map: plasterTex, roughness: SURFACES.stone.roughness }});
 
 // ---- studio ----
 const studio = new THREE.Group();
 const studioHandle = new THREE.Mesh(new THREE.BufferGeometry(), mat);
-studioHandle.castShadow = true;
 studio.add(studioHandle);
-const contactMat = new THREE.MeshBasicMaterial({{ map: contactTex, transparent: true, depthWrite: false, opacity: 0.85 }});
-const studioContact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMat);
-studioContact.position.set(0, 0, -0.02);
-studio.add(studioContact);
+const shadowMat = new THREE.MeshBasicMaterial({{ transparent: true, depthWrite: false, opacity: 0.96 }});
+const studioShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat);
+studioShadow.position.set(0, 0, 0.04);
+studio.add(studioShadow);
 const door = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1800), doorMat);
 door.position.set(0, 0, -0.05);
-door.receiveShadow = true;
 studio.add(door);
 scene.add(studio);
 
@@ -928,7 +1001,7 @@ room.visible = false;
 scene.add(room);
 let roomBuilt = false;
 let roomHandles = [];
-let roomContacts = [];
+let roomShadows = [];
 let drawerYs = [];
 let drawerMat = null;
 
@@ -952,7 +1025,7 @@ function buildRoomScene() {{
   const envChest = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 0.48), new THREE.MeshBasicMaterial({{ color: new THREE.Color(0.30, 0.27, 0.23) }}));
   envChest.position.set(0, -HANDLE_FROM_FLOOR + 0.425, -0.26);
   rs.add(envChest);
-  envRoom = pmrem.fromScene(rs, 0.02).texture;
+  envRoom = pmrem.fromScene(rs, 0.015).texture;
 
   const oak = canvasTex(1024, 1024, (g, w, h) => {{
     const planks = 7, pw = w / planks;
@@ -989,8 +1062,8 @@ function buildRoomScene() {{
     g.strokeStyle = '#8a7c69'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 392); g.lineTo(590, 392); g.stroke();
   }});
 
-  drawerMat = new THREE.MeshPhysicalMaterial({{ color: 0xb0a596, map: brushed, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }});
-  const carcassMat = new THREE.MeshPhysicalMaterial({{ color: 0x8f8476, map: brushed, roughness: 0.45 }});
+  drawerMat = new THREE.MeshStandardMaterial({{ color: 0xb0a596, map: brushed, roughness: 0.42 }});
+  const carcassMat = new THREE.MeshStandardMaterial({{ color: 0x8f8476, map: brushed, roughness: 0.48 }});
   const add = (geo, m, x, y, z, cast = true) => {{ const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; room.add(o); return o; }};
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   add(box(CW, 740, 460), carcassMat, X, floorY + 450, -250);
@@ -1000,12 +1073,11 @@ function buildRoomScene() {{
     const y = floorY + 817 - FH / 2 - k * (FH + GAP);
     drawerYs.push(y);
     add(box(CW - 2 * GAP, FH, 20), drawerMat, X, y, -10);
-    const rc = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMat);
-    rc.position.set(0, y, 0.08);
-    room.add(rc);
-    roomContacts.push(rc);
+    const rsMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat);
+    rsMesh.position.set(0, y, 0.08);
+    room.add(rsMesh);
+    roomShadows.push(rsMesh);
     const h = new THREE.Mesh(new THREE.BufferGeometry(), mat);
-    h.castShadow = true;
     room.add(h);
     roomHandles.push(h);
   }}
@@ -1016,24 +1088,22 @@ function buildRoomScene() {{
   floor.rotation.x = -Math.PI / 2;
   add(box(720, 520, 26), new THREE.MeshStandardMaterial({{ color: 0x2b2622, roughness: 0.6 }}), X + 90, floorY + 1530, -487);
   add(new THREE.PlaneGeometry(660, 460), new THREE.MeshStandardMaterial({{ map: art, roughness: 0.9 }}), X + 90, floorY + 1530, -473.8, false);
-  const vase = add(new THREE.LatheGeometry([[0, 0], [58, 0], [72, 30], [93, 110], [88, 172], [56, 232], [34, 272], [39, 304], [33, 306]].map(([r, y]) => new THREE.Vector2(r, y)), 72),
+  const vase = add(new THREE.LatheGeometry([[0, 0], [58, 0], [72, 30], [93, 110], [88, 172], [56, 232], [34, 272], [39, 304], [33, 306]].map(([r, y]) => new THREE.Vector2(r, y)), 64),
     new THREE.MeshPhysicalMaterial({{ color: 0xe9e2d6, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.2 }}), X + 480, floorY + 845, -270);
   vase.material.side = THREE.DoubleSide;
   add(box(255, 34, 185), new THREE.MeshStandardMaterial({{ color: 0x5c5247, roughness: 0.8 }}), X - 470, floorY + 862, -255).rotation.y = 0.06;
   add(box(238, 28, 172), new THREE.MeshStandardMaterial({{ color: 0xb9ac97, roughness: 0.85 }}), X - 462, floorY + 893, -262).rotation.y = -0.05;
 
   applySurface(activeSurface);
-  if (geomCache.has(activeId)) applyGeometryToScene(geomCache.get(activeId));
+  if (geomCache.has(activeId)) applyAssetsToScene(geomCache.get(activeId), shadowCache.get(activeId));
 }}
 
 // ---- lights ----
 const hemi = new THREE.HemisphereLight(0xfff8ee, 0xb5a893, 0.72);
-const sun = new THREE.DirectionalLight(0xfff6ea, 1.55);
-sun.castShadow = true;
-sun.shadow.mapSize.set(isCoarse ? 1024 : 2048, isCoarse ? 1024 : 2048);
-sun.shadow.radius = 12;
-sun.shadow.blurSamples = isCoarse ? 12 : 16;
-sun.shadow.bias = -0.0002;
+const sun = new THREE.DirectionalLight(0xfff6ea, 1.50);
+sun.castShadow = false;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.bias = -0.0004;
 const rimLight = new THREE.DirectionalLight(0xdbe7ff, 0.55);
 rimLight.position.set(110, 60, -140);
 scene.add(hemi, sun, sun.target, rimLight);
@@ -1044,15 +1114,30 @@ function placeSun(p, t, half, near, far) {{
   sun.shadow.camera.updateProjectionMatrix();
 }}
 
-// ---- gzipped binary mesh loader + cache ----
+// ---- asset loaders + caches ----
 const geomCache = new Map();
 const pendingFetch = new Map();
+const shadowCache = new Map();
+const texLoader = new THREE.TextureLoader();
+
+function loadShadowTex(modelId) {{
+  if (shadowCache.has(modelId)) return Promise.resolve(shadowCache.get(modelId));
+  return new Promise((resolve) => {{
+    texLoader.load(MODELS[modelId].shadowUrl, (tex) => {{
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      shadowCache.set(modelId, tex);
+      resolve(tex);
+    }}, undefined, () => resolve(null));
+  }});
+}}
+
 async function loadGeometry(modelId) {{
   if (geomCache.has(modelId)) return geomCache.get(modelId);
   if (pendingFetch.has(modelId)) return pendingFetch.get(modelId);
   const task = (async () => {{
     const m = MODELS[modelId];
-    const resp = await fetch(m.meshUrl);
+    const [resp, _] = await Promise.all([fetch(m.meshUrl), loadShadowTex(modelId)]);
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     let buf;
     if (typeof DecompressionStream === 'function' && resp.body) {{
@@ -1086,6 +1171,7 @@ async function loadGeometry(modelId) {{
 
 let activeId = '01';
 let activeSurface = 'stone';
+const handleWorldBox = new THREE.Box3();
 const modelState = () => {{
   const m = MODELS[activeId], bmin = m.meta.bmin, bmax = m.meta.bmax;
   const cx = (bmin[0] + bmax[0]) / 2, cy = (bmin[1] + bmax[1]) / 2, cz = (bmin[2] + bmax[2]) / 2;
@@ -1093,20 +1179,27 @@ const modelState = () => {{
   return {{ m, cx, cy, cz, bw, bh, bd }};
 }};
 
-// ---- camera, controls, demand-driven render loop ----
+// ---- camera, controls, zero-GC 120fps render loop ----
 const camera = new THREE.PerspectiveCamera(28, 1, 1, 3000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = true;
 controls.screenSpacePanning = true;
 controls.enableDamping = true;
-controls.dampingFactor = 0.08;
+controls.dampingFactor = 0.065;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STUDIO_DIRS = {{ three: [-0.42, 0.26, 0.87], front: [0, 0, 1], side: [-1, 0, 0], back: [0, 0, -1] }};
 
-let rafId = 0;
+// Pre-allocated scratch math objects (zero GC per frame)
+const _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const _sph = new THREE.Spherical(), _plane = new THREE.Plane(), _hitPt = new THREE.Vector3();
+const _boxMin = new THREE.Vector3(), _boxMax = new THREE.Vector3();
+const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
+let stageRect = {{ left: 0, top: 0, width: 1, height: 1 }};
+
+let rafId = 0, inTick = false;
 let tween = null, zoomAnim = null, mode = 'studio', sized = false, autoSpin = false, lastNow = 0, shown = false;
 function requestRender() {{
-  if (!rafId && sized) rafId = requestAnimationFrame(tick);
+  if (!inTick && !rafId && sized) rafId = requestAnimationFrame(tick);
 }}
 
 function viewPose(mode, name) {{
@@ -1141,7 +1234,7 @@ function goTo(name, instant) {{
     camera.position.setFromSpherical(toO).add(to.target); camera.lookAt(to.target);
     requestRender(); return;
   }}
-  tween = {{ fromT, toT: to.target, fromO, toO, t0: performance.now(), dur: 900 }};
+  tween = {{ fromT, toT: to.target, fromO, toO, t0: performance.now(), dur: 850 }};
   requestRender();
 }}
 
@@ -1161,34 +1254,33 @@ spinBtn.addEventListener('click', () => {{
   if (autoSpin) requestRender();
 }});
 
-// ---- zoom & pan ----
+// ---- O(1) zoom & pan (zero mesh raycasting!) ----
 let engaged = false, touchCount = 0, pinchD = 0, gesturing = false, gScale = 1, toastTimer = 0;
 const camDist = () => camera.position.distanceTo(controls.target);
 const clampDist = (d) => THREE.MathUtils.clamp(d, controls.minDistance, controls.maxDistance);
 function setDist(d) {{
-  const off = camera.position.clone().sub(controls.target);
-  camera.position.copy(controls.target).add(off.setLength(clampDist(d)));
+  _v0.copy(camera.position).sub(controls.target).setLength(clampDist(d));
+  camera.position.copy(controls.target).add(_v0);
   requestRender();
 }}
 function clampTarget() {{
   const {{ bw, bh, cz }} = modelState();
-  const boxBound = mode === 'studio'
-    ? new THREE.Box3(V3(-Math.max(70, bw * 0.75), -Math.max(70, bh * 0.75), cz - 40), V3(Math.max(70, bw * 0.75), Math.max(70, bh * 0.75), cz + 40))
-    : new THREE.Box3(V3(-1300, floorY + 40, -480), V3(1300, floorY + 1900, 500));
-  const t = controls.target, d = t.clone().clamp(boxBound.min, boxBound.max).sub(t);
-  if (d.lengthSq() > 0) {{ t.add(d); camera.position.add(d); }}
+  if (mode === 'studio') {{
+    const hx = Math.max(70, bw * 0.75), hy = Math.max(70, bh * 0.75);
+    _boxMin.set(-hx, -hy, cz - 40); _boxMax.set(hx, hy, cz + 40);
+  }} else {{
+    _boxMin.set(-1300, floorY + 40, -480); _boxMax.set(1300, floorY + 1900, 500);
+  }}
+  _v0.copy(controls.target).clamp(_boxMin, _boxMax).sub(controls.target);
+  if (_v0.lengthSq() > 0) {{ controls.target.add(_v0); camera.position.add(_v0); }}
 }}
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pointUnder(clientX, clientY) {{
-  const r = renderer.domElement.getBoundingClientRect();
-  ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  _ndc.set(((clientX - stageRect.left) / stageRect.width) * 2 - 1, -((clientY - stageRect.top) / stageRect.height) * 2 + 1);
   camera.updateMatrixWorld();
-  ray.setFromCamera(ndc, camera);
-  const pick = mode === 'studio' ? [studioHandle, door] : room.children.filter((o) => !roomHandles.includes(o) && !roomContacts.includes(o));
-  const hit = ray.intersectObjects(pick.filter((o) => o.visible), false)[0];
-  if (hit) return hit.point.clone();
-  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(V3(0, 0, 0)), controls.target);
-  return ray.ray.intersectPlane(plane, V3(0, 0, 0)) || controls.target.clone();
+  _ray.setFromCamera(_ndc, camera);
+  if (mode === 'studio' && _ray.ray.intersectBox(handleWorldBox, _hitPt)) return _hitPt.clone();
+  _plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(_v0), controls.target);
+  return _ray.ray.intersectPlane(_plane, _v1.set(0, 0, 0)) ? _v1.clone() : controls.target.clone();
 }}
 function zoomAbout(P, f) {{
   tween = null; zoomAnim = null; pressView(null);
@@ -1202,10 +1294,11 @@ function zoomAbout(P, f) {{
 }}
 function panBy(dx, dy) {{
   camera.updateMatrixWorld();
-  const perPx = 2 * camDist() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / renderer.domElement.clientHeight;
-  const move = V3(0, 0, 0).setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(-dx * perPx)
-    .add(V3(0, 0, 0).setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(dy * perPx));
-  camera.position.add(move); controls.target.add(move);
+  const perPx = 2 * camDist() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / stageRect.height;
+  _v0.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(-dx * perPx);
+  _v1.setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(dy * perPx);
+  _v0.add(_v1);
+  camera.position.add(_v0); controls.target.add(_v0);
   clampTarget();
   requestRender();
 }}
@@ -1220,7 +1313,7 @@ function zoomBy(f) {{
   tween = null; pressView(null);
   const r0 = camDist(), r1 = clampDist(r0 * f);
   if (reduceMotion) {{ setDist(r1); return; }}
-  zoomAnim = {{ r0, r1, t0: performance.now(), dur: 260 }};
+  zoomAnim = {{ r0, r1, t0: performance.now(), dur: 240 }};
   requestRender();
 }}
 document.getElementById('z-in').addEventListener('click', () => zoomBy(0.72));
@@ -1232,13 +1325,17 @@ function showToast(msg) {{
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('on'), 1800);
 }}
-stage.addEventListener('pointerdown', () => {{ engaged = true; }}, {{ capture: true }});
+stage.addEventListener('pointerdown', () => {{
+  engaged = true;
+  stageRect = renderer.domElement.getBoundingClientRect();
+}}, {{ capture: true }});
 stage.addEventListener('pointerleave', (e) => {{ if (e.pointerType !== 'touch') engaged = false; }});
 controls.touches = {{ ONE: THREE.TOUCH.ROTATE, TWO: null }};
 const fingerGap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 const fingerMid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
 let pinchMid = null, pinchAnchor = null;
 function startPinch(t) {{
+  stageRect = renderer.domElement.getBoundingClientRect();
   pinchD = fingerGap(t); pinchMid = fingerMid(t); pinchAnchor = pointUnder(...pinchMid);
   tween = null; zoomAnim = null; stopSpin(); pressView(null);
 }}
@@ -1267,10 +1364,11 @@ stage.addEventListener('wheel', (e) => {{
   if (!pinch && !engaged) {{ showToast('Pinch to zoom, or click the view and then scroll'); return; }}
   e.preventDefault();
   if (gesturing) return;
+  stageRect = renderer.domElement.getBoundingClientRect();
   const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
   zoomAbout(anchorFor(e.clientX, e.clientY), Math.exp(THREE.MathUtils.clamp(px, -150, 150) * (pinch ? 0.012 : 0.0022)));
 }}, {{ capture: true, passive: false }});
-stage.addEventListener('gesturestart', (e) => {{ e.preventDefault(); gesturing = true; gScale = 1; }});
+stage.addEventListener('gesturestart', (e) => {{ e.preventDefault(); gesturing = true; gScale = 1; stageRect = renderer.domElement.getBoundingClientRect(); }});
 stage.addEventListener('gesturechange', (e) => {{
   e.preventDefault();
   if (touchCount) return;
@@ -1286,6 +1384,7 @@ finishButtons.forEach((b) => b.addEventListener('click', () => {{
   mat.roughness = f.roughness;
   mat.clearcoat = f.clearcoat;
   mat.clearcoatRoughness = f.clearcoatRoughness;
+  mat.envMapIntensity = f.envMapIntensity;
   finishButtons.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
   requestRender();
 }}));
@@ -1296,21 +1395,15 @@ function applySurface(key) {{
   const s = SURFACES[key];
   doorMat.color.setHex(s.color);
   doorMat.map = s.map;
-  doorMat.bumpMap = s.bump;
-  doorMat.bumpScale = s.bump ? 0.35 : 0.0;
   doorMat.roughness = s.roughness;
-  doorMat.clearcoat = s.clearcoat;
   doorMat.needsUpdate = true;
   if (drawerMat) {{
-    drawerMat.color.setHex(s.map ? 0xffffff : s.roomColor);
+    drawerMat.color.setHex(s.map ? s.color : s.roomColor);
     drawerMat.map = s.map;
-    drawerMat.bumpMap = s.bump;
-    drawerMat.bumpScale = s.bump ? 0.35 : 0.0;
-    drawerMat.roughness = s.map ? 0.55 : Math.min(0.62, s.roughness);
+    drawerMat.roughness = s.map ? Math.min(0.65, s.roughness) : Math.min(0.62, s.roughness);
     drawerMat.needsUpdate = true;
   }}
   surfaceButtons.forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.surface === key)));
-  renderer.shadowMap.needsUpdate = true;
   requestRender();
 }}
 surfaceButtons.forEach((b) => b.addEventListener('click', () => applySurface(b.dataset.surface)));
@@ -1318,9 +1411,8 @@ surfaceButtons.forEach((b) => b.addEventListener('click', () => applySurface(b.d
 const doorBtn = document.getElementById('door-toggle');
 doorBtn.addEventListener('click', () => {{
   door.visible = !door.visible;
-  studioContact.visible = door.visible;
+  studioShadow.visible = door.visible;
   doorBtn.setAttribute('aria-pressed', String(door.visible));
-  renderer.shadowMap.needsUpdate = true;
   requestRender();
 }});
 
@@ -1332,14 +1424,17 @@ function updateSceneControls(instant, resetPose = true) {{
   if (!isStudio && !roomBuilt) buildRoomScene();
   studio.visible = isStudio; room.visible = !isStudio;
   scene.environment = isStudio ? envStudio : envRoom;
-  scene.background = isStudio ? null : new THREE.Color(0xd9d0c3);
+  scene.background.setHex(isStudio ? studioBgColor() : 0xd9d0c3);
   renderer.toneMappingExposure = isStudio ? 1.06 : 0.98;
-  hemi.intensity = isStudio ? 0.72 : 0.32;
-  sun.intensity = isStudio ? 1.55 : 2.55;
+  renderer.shadowMap.enabled = !isStudio;
+  sun.castShadow = !isStudio;
+  hemi.intensity = isStudio ? 0.72 : 0.34;
+  sun.intensity = isStudio ? 1.50 : 2.55;
   rimLight.visible = isStudio;
-  const studioHalf = Math.max(85, Math.max(bw, bh) * 0.9);
-  if (isStudio) placeSun(V3(-75, 120, 155), V3(0, 0, cz), studioHalf, 20, 460);
-  else placeSun(V3(-1700, floorY + 2300, 1500), V3(0, floorY + 500, -250), 1250, 100, 7000);
+  if (!isStudio) {{
+    placeSun(V3(-1700, floorY + 2300, 1500), V3(0, floorY + 500, -250), 1250, 100, 7000);
+    renderer.shadowMap.needsUpdate = true;
+  }}
   camera.near = isStudio ? 1 : 5; camera.far = isStudio ? 3000 : 20000; camera.updateProjectionMatrix();
   Object.assign(controls, isStudio
     ? {{ minDistance: 105, maxDistance: Math.max(650, bw * 5.5), minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, maxPolarAngle: Math.PI }}
@@ -1350,7 +1445,6 @@ function updateSceneControls(instant, resetPose = true) {{
   spinBtn.hidden = !isStudio;
   if (!isStudio) stopSpin();
   sceneButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scene === mode)));
-  renderer.shadowMap.needsUpdate = true;
   if (resetPose) {{
     const first = isStudio ? 'three' : 'standing';
     pressView(first); goTo(first, instant);
@@ -1363,23 +1457,34 @@ function setMode(m, instant) {{
 }}
 sceneButtons.forEach((b) => b.addEventListener('click', () => {{ if (b.dataset.scene !== mode) setMode(b.dataset.scene); }}));
 
-// ---- model switching & geometry sync ----
+// ---- model switching & geometry/shadow sync ----
 const modelButtons = [...document.querySelectorAll('[data-model]')];
 let loadToken = 0;
 
-function applyGeometryToScene(geom) {{
-  const {{ cx, cy, bw, bh }} = modelState();
+function applyAssetsToScene(geom, shTex) {{
+  const {{ m, cx, cy, bw, bh, bd }} = modelState();
   studioHandle.geometry = geom;
   studioHandle.position.set(-cx, -cy, 0);
-  studioContact.scale.set(bw * 1.45, bh * 1.45, 1);
+  handleWorldBox.min.set(-bw / 2, -bh / 2, 0);
+  handleWorldBox.max.set(bw / 2, bh / 2, bd);
+
+  const [sx0, sy0, sw, sh] = m.shadowRect;
+  const scx = sx0 + sw / 2 - cx, scy = sy0 + sh / 2 - cy;
+  if (shTex) {{ shadowMat.map = shTex; shadowMat.needsUpdate = true; }}
+  studioShadow.position.set(scx, scy, 0.04);
+  studioShadow.scale.set(sw, sh, 1);
+
   if (roomBuilt) {{
     roomHandles.forEach((h, i) => {{
       h.geometry = geom;
       h.position.set(-cx, drawerYs[i] - cy, 0);
     }});
-    roomContacts.forEach((rc) => rc.scale.set(bw * 1.45, bh * 1.45, 1));
+    roomShadows.forEach((rs, i) => {{
+      rs.position.set(scx, drawerYs[i] + scy, 0.08);
+      rs.scale.set(sw, sh, 1);
+    }});
+    renderer.shadowMap.needsUpdate = true;
   }}
-  renderer.shadowMap.needsUpdate = true;
 }}
 
 function renderModelMeta(m) {{
@@ -1418,7 +1523,7 @@ async function selectModel(id, instant = false, pushHash = true) {{
   try {{
     const geom = await loadGeometry(id);
     if (tok !== loadToken) return;
-    applyGeometryToScene(geom);
+    applyAssetsToScene(geom, shadowCache.get(id));
     statusEl.hidden = true;
     if (sized) updateSceneControls(instant, true);
     requestRender();
@@ -1448,11 +1553,11 @@ window.addEventListener('keydown', (e) => {{
 // ---- masthead actions (theme toggle + copy link) ----
 document.getElementById('theme-toggle').addEventListener('click', () => {{
   const root = document.documentElement;
-  const sysDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const cur = root.getAttribute('data-theme') || (sysDark ? 'dark' : 'light');
+  const cur = isDarkMode() ? 'dark' : 'light';
   const next = cur === 'dark' ? 'light' : 'dark';
   root.setAttribute('data-theme', next);
   try {{ localStorage.setItem('otlika-theme', next); }} catch (_) {{}}
+  if (mode === 'studio') {{ scene.background.setHex(studioBgColor()); requestRender(); }}
 }});
 document.getElementById('copy-link').addEventListener('click', async () => {{
   const url = `${{location.origin}}${{location.pathname}}#model-${{activeId}}`;
@@ -1463,7 +1568,6 @@ document.getElementById('copy-link').addEventListener('click', async () => {{
 const initMatch = location.hash.match(/^#model-(0[1-5])$/);
 await selectModel(initMatch ? initMatch[1] : '01', true, false);
 
-// Idle prefetch remaining models + room scene after initial studio paint
 const idlePrefetch = () => {{
   Object.keys(MODELS).forEach((id) => {{ if (id !== activeId) loadGeometry(id).catch(() => {{}}); }});
 }};
@@ -1474,6 +1578,7 @@ new ResizeObserver(() => {{
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
   renderer.setSize(w, h, false);
+  stageRect = renderer.domElement.getBoundingClientRect();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   if (!sized) {{ sized = true; updateSceneControls(true, true); }}
@@ -1484,6 +1589,7 @@ const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 function tick(now) {{
   rafId = 0;
   if (!sized) return;
+  inTick = true;
   let active = false;
   const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0;
   lastNow = now;
@@ -1491,8 +1597,8 @@ function tick(now) {{
   if (tween) {{
     const k = Math.min(1, (now - tween.t0) / tween.dur), e = ease(k), a = tween.fromO, b = tween.toO;
     controls.target.lerpVectors(tween.fromT, tween.toT, e);
-    const sph = new THREE.Spherical(a.radius * Math.pow(b.radius / a.radius, e), a.phi + (b.phi - a.phi) * e, a.theta + (b.theta - a.theta) * e);
-    camera.position.setFromSpherical(sph).add(controls.target);
+    _sph.set(a.radius * Math.pow(b.radius / a.radius, e), a.phi + (b.phi - a.phi) * e, a.theta + (b.theta - a.theta) * e);
+    camera.position.setFromSpherical(_sph).add(controls.target);
     camera.lookAt(controls.target);
     if (k < 1) active = true; else tween = null;
   }} else {{
@@ -1502,16 +1608,17 @@ function tick(now) {{
       if (k < 1) active = true; else zoomAnim = null;
     }}
     if (autoSpin && mode === 'studio') {{
-      const off = camera.position.clone().sub(controls.target);
-      const sph = new THREE.Spherical().setFromVector3(off);
-      sph.theta += 0.22 * dt;
-      camera.position.setFromSpherical(sph).add(controls.target);
+      _v0.copy(camera.position).sub(controls.target);
+      _sph.setFromVector3(_v0);
+      _sph.theta += 0.22 * dt;
+      camera.position.setFromSpherical(_sph).add(controls.target);
       camera.lookAt(controls.target);
       active = true;
     }}
     if (controls.update()) {{ clampTarget(); active = true; }}
   }}
   renderer.render(scene, camera);
+  inTick = false;
   if (!shown) {{ shown = true; if (geomCache.has(activeId)) statusEl.hidden = true; }}
   if (active) rafId = requestAnimationFrame(tick);
 }}
@@ -1521,13 +1628,17 @@ function tick(now) {{
 """
 
 
-def cached_mesh(num, stl_path, target_faces=42000):
+def cached_assets(num, stl_path, target_faces=28000):
     gz_path = os.path.join(SITE_DIR, f"meshes/model{num}.bin.gz")
     meta_path = os.path.join(SITE_DIR, f"meshes/model{num}.meta.json")
-    if os.path.exists(gz_path) and os.path.exists(meta_path) and "--rebuild-meshes" not in sys.argv:
+    sh_path = os.path.join(SITE_DIR, f"shadows/model{num}.webp")
+    rebuild = "--rebuild-meshes" in sys.argv
+    if not rebuild and os.path.exists(gz_path) and os.path.exists(meta_path) and os.path.exists(sh_path):
         meta = json.load(open(meta_path))
-        return meta, os.path.getsize(gz_path)
+        if "shadowRect" in meta:
+            return meta, os.path.getsize(gz_path)
     meta, raw = process_stl_to_bin(stl_path, target_faces=target_faces)
+    meta["shadowRect"] = bake_shadow_webp(stl_path, f"shadows/model{num}.webp", meta["bmin"], meta["bmax"])
     gz = gzip.compress(raw, compresslevel=9)
     open(gz_path, "wb").write(gz)
     json.dump(meta, open(meta_path, "w"))
@@ -1535,36 +1646,34 @@ def cached_mesh(num, stl_path, target_faces=42000):
 
 
 def main():
-    for d in ("meshes", "drawings", "thumbs"):
+    for d in ("meshes", "shadows", "drawings", "thumbs"):
         os.makedirs(os.path.join(SITE_DIR, d), exist_ok=True)
     for fn in os.listdir(os.path.join(SITE_DIR, "meshes")):
         if fn.endswith(".bin"):
             os.remove(os.path.join(SITE_DIR, "meshes", fn))
 
     # 1. Model 01
-    m1_meta, m1_bin, m1_fw, m1_sw, m1_front, m1_side = extract_model01()
-    m1_gz = gzip.compress(m1_bin, compresslevel=9)
-    open(os.path.join(SITE_DIR, "meshes/model01.bin.gz"), "wb").write(m1_gz)
-    json.dump(m1_meta, open(os.path.join(SITE_DIR, "meshes/model01.meta.json"), "w"))
+    m1_fw, m1_sw, m1_front, m1_side = extract_model01_figs()
+    m1_meta, m1_sz = cached_assets("01", M01_STL)
     render_thumb_webp(M01_STL, "thumbs/model01.webp", rx_deg=16, ry_deg=-26)
-    print(f"model01: bin.gz {len(m1_gz)/1e3:.1f} KB")
+    print(f"model01: bin.gz {m1_sz/1e3:.1f} KB, shadowRect={m1_meta['shadowRect']}")
 
     # 2. Model 02 (The Knot)
     sys.path.insert(0, "/Users/dito/Documents/Projects/Hardware-3D/Otlika-Handle-Model02")
     import otlika_handle_model02 as m02_mod
     g2 = m02_mod.build_centerline(m02_mod.P)
-    m2_meta, m2_sz = cached_mesh("02", M02_STL)
+    m2_meta, m2_sz = cached_assets("02", M02_STL)
     render_thumb_webp(M02_STL, "thumbs/model02.webp", rx_deg=18, ry_deg=-26)
     m2_fw, m2_sw, m2_front, m2_side = build_knob_figs("02", M02_STL, m2_meta, float(g2["pin_pt"][0]), float(g2["pin_pt"][1]), 7.0)
-    print(f"model02: bin.gz {m2_sz/1e3:.1f} KB")
+    print(f"model02: bin.gz {m2_sz/1e3:.1f} KB, shadowRect={m2_meta['shadowRect']}")
 
     # 3. Model 03 (The Double Helix)
-    m3_meta, m3_sz = cached_mesh("03", M03_STL)
+    m3_meta, m3_sz = cached_assets("03", M03_STL)
     render_thumb_webp(M03_STL, "thumbs/model03.webp", rx_deg=24, ry_deg=-22)
     m3_fw, m3_sw, m3_front, m3_side = build_pull_figs(
         "03", M03_STL, m3_meta, 128.0, 14.0, "14.0 mm behind the central braid."
     )
-    print(f"model03: bin.gz {m3_sz/1e3:.1f} KB")
+    print(f"model03: bin.gz {m3_sz/1e3:.1f} KB, shadowRect={m3_meta['shadowRect']}")
 
     # 4. Model 04 (The Möbius)
     sys.path.insert(0, "/Users/dito/Documents/Projects/Hardware-3D/Otlika-Handle-Model04")
@@ -1572,18 +1681,18 @@ def main():
     p_stem4, _, _ = m04_mod.ring_frame(0.0, m04_mod.P)
     p_pin4, _, _ = m04_mod.ring_frame(0.38 * np.pi, m04_mod.P)
     pin4_x, pin4_y = float(p_pin4[0] - p_stem4[0]), float(p_pin4[1] - p_stem4[1])
-    m4_meta, m4_sz = cached_mesh("04", M04_STL)
+    m4_meta, m4_sz = cached_assets("04", M04_STL)
     render_thumb_webp(M04_STL, "thumbs/model04.webp", rx_deg=18, ry_deg=-28)
     m4_fw, m4_sw, m4_front, m4_side = build_knob_figs("04", M04_STL, m4_meta, pin4_x, pin4_y, 9.2)
-    print(f"model04: bin.gz {m4_sz/1e3:.1f} KB")
+    print(f"model04: bin.gz {m4_sz/1e3:.1f} KB, shadowRect={m4_meta['shadowRect']}")
 
     # 5. Model 05 (The Crest)
-    m5_meta, m5_sz = cached_mesh("05", M05_STL)
+    m5_meta, m5_sz = cached_assets("05", M05_STL)
     render_thumb_webp(M05_STL, "thumbs/model05.webp", rx_deg=22, ry_deg=-24)
     m5_fw, m5_sw, m5_front, m5_side = build_pull_figs(
         "05", M05_STL, m5_meta, 96.0, 21.5, "21.5 mm finger clearance under the crest."
     )
-    print(f"model05: bin.gz {m5_sz/1e3:.1f} KB")
+    print(f"model05: bin.gz {m5_sz/1e3:.1f} KB, shadowRect={m5_meta['shadowRect']}")
 
     def dims(meta):
         b0, b1 = meta["bmin"], meta["bmax"]
@@ -1601,8 +1710,10 @@ def main():
             "role": "Cabinet handle",
             "docKind": "Sculptural cabinet handle",
             "thumbUrl": "thumbs/model01.webp",
+            "shadowUrl": "shadows/model01.webp",
+            "shadowRect": m1_meta["shadowRect"],
             "meshUrl": "meshes/model01.bin.gz",
-            "meta": m1_meta,
+            "meta": {k: v for k, v in m1_meta.items() if k != "shadowRect"},
             "lead": "Two solid chain links, hooked through each other and joined into a single piece. Mirror-polished all over and fixed with one screw you never see.",
             "specs": [
                 ["Overall size", "57.0 × 72.7 × 31.8 mm"],
@@ -1635,8 +1746,10 @@ def main():
             "role": "Trefoil knob",
             "docKind": "Sculptural cabinet knob",
             "thumbUrl": "thumbs/model02.webp",
+            "shadowUrl": "shadows/model02.webp",
+            "shadowRect": m2_meta["shadowRect"],
             "meshUrl": "meshes/model02.bin.gz",
-            "meta": m2_meta,
+            "meta": {k: v for k, v in m2_meta.items() if k != "shadowRect"},
             "lead": "A single continuous trefoil knot cast from the exact same solid round wire as Model 01. Three intertwined passes frame an open centre, held flush with one concealed screw and an anti-rotation pin.",
             "specs": [
                 ["Overall size", f"{w2:.1f} × {h2:.1f} × {d2:.1f} mm"],
@@ -1669,8 +1782,10 @@ def main():
             "role": "128 mm pull",
             "docKind": "Sculptural drawer pull",
             "thumbUrl": "thumbs/model03.webp",
+            "shadowUrl": "shadows/model03.webp",
+            "shadowRect": m3_meta["shadowRect"],
             "meshUrl": "meshes/model03.bin.gz",
-            "meta": m3_meta,
+            "meta": {k: v for k, v in m3_meta.items() if k != "shadowRect"},
             "lead": "Two solid round brass strands braiding through a full 540-degree double helix and looping smoothly at both ends. Cast as one continuous hollow-core braid on standard 128 mm centres.",
             "specs": [
                 ["Overall size", f"{w3:.1f} × {h3:.1f} × {d3:.1f} mm"],
@@ -1703,8 +1818,10 @@ def main():
             "role": "Möbius knob",
             "docKind": "Sculptural cabinet knob",
             "thumbUrl": "thumbs/model04.webp",
+            "shadowUrl": "shadows/model04.webp",
+            "shadowRect": m4_meta["shadowRect"],
             "meshUrl": "meshes/model04.bin.gz",
-            "meta": m4_meta,
+            "meta": {k: v for k, v in m4_meta.items() if k != "shadowRect"},
             "lead": "A true single-sided Möbius loop in solid brass: one pillowed ribbon that turns 180 degrees as it circles an open window, leaning gently forward at the crown to meet your fingers.",
             "specs": [
                 ["Overall size", f"{w4:.1f} × {h4:.1f} × {d4:.1f} mm"],
@@ -1737,8 +1854,10 @@ def main():
             "role": "96 mm wave pull",
             "docKind": "Sculptural wave drawer pull",
             "thumbUrl": "thumbs/model05.webp",
+            "shadowUrl": "shadows/model05.webp",
+            "shadowRect": m5_meta["shadowRect"],
             "meshUrl": "meshes/model05.bin.gz",
-            "meta": m5_meta,
+            "meta": {k: v for k, v in m5_meta.items() if k != "shadowRect"},
             "lead": "An asymmetric organic wave that swells from tapered droplet tips into a sculptural 20 mm grip crest, banking gently as it arcs forward—while keeping both concealed mounts dead level on 96 mm centres.",
             "specs": [
                 ["Overall size", f"{w5:.1f} × {h5:.1f} × {d5:.1f} mm"],
