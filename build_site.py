@@ -74,7 +74,7 @@ def bake_ao(V, N, proxy_mesh, n_rays=16, max_dist=32.0):
     ty = np.cross(N, tx)
 
     origins_base = V + N * 0.06
-    batch = 8000
+    batch = 1000
     for start in range(0, nv, batch):
         end = min(nv, start + batch)
         dirs = (
@@ -97,11 +97,26 @@ def bake_ao(V, N, proxy_mesh, n_rays=16, max_dist=32.0):
     return np.round(np.repeat(ao_val[:, None], 3, axis=1) * 255.0).astype(np.uint8)
 
 
+def _simplify(mesh, target_faces):
+    """Decimate a Trimesh cleanly to target_faces using exact target_count."""
+    if len(mesh.faces) <= target_faces:
+        return mesh
+    v, f = fast_simplification.simplify(mesh.vertices, mesh.faces, target_count=target_faces)
+    return trimesh.Trimesh(v, f)
+
+
+def _load_proxy(stl_path, fine_mesh=None, target_faces=1500):
+    """Load pre-generated coarse proxy STL if present, otherwise simplify and enforce <3k faces."""
+    proxy_stl = stl_path.replace(".stl", "_proxy.stl")
+    src = trimesh.load(proxy_stl) if os.path.exists(proxy_stl) else (fine_mesh if fine_mesh is not None else trimesh.load(stl_path))
+    proxy = _simplify(src, target_faces)
+    assert len(proxy.faces) < 3000, f"ray proxy too dense ({len(proxy.faces)} faces) for {stl_path}"
+    return proxy
+
+
 def bake_shadow_webp(stl_path, out_rel, bmin, bmax):
     """Pre-bake physically accurate ray-traced area-light soft shadow on Z = 0.05 door plane."""
-    fine = trimesh.load(stl_path)
-    pv, pf = fast_simplification.simplify(fine.vertices, fine.faces, min(0.99, 1.0 - min(1100, len(fine.faces)) / len(fine.faces)))
-    proxy = trimesh.Trimesh(pv, pf)
+    proxy = _load_proxy(stl_path, target_faces=1100)
     rmi = RayMeshIntersector(proxy)
 
     # Padded shadow plane in CAD XY space (wider +X, -Y for upper-left softbox key light)
@@ -109,7 +124,11 @@ def bake_shadow_webp(stl_path, out_rel, bmin, bmax):
     x1 = float(bmax[0]) + 46.0
     y0 = float(bmin[1]) - 46.0
     y1 = float(bmax[1]) + 28.0
-    W, H = 144, 144
+    # Aspect-aware resolution (~22,500 px budget) so tall vertical pulls get crisp shadows
+    dx, dy = float(x1 - x0), float(y1 - y0)
+    s = np.sqrt(22500.0 / max(1.0, dx * dy))
+    W = int(np.clip(round(dx * s), 96, 240))
+    H = int(np.clip(round(dy * s), 96, 240))
 
     xs = np.linspace(x0, x1, W)
     ys = np.linspace(y1, y0, H)  # row 0 = +Y (top), row H-1 = -Y (bottom)
@@ -134,13 +153,16 @@ def bake_shadow_webp(stl_path, out_rel, bmin, bmax):
 
     hits = np.zeros(W * H, dtype=np.float32)
     for sp in samples:
-        dirs = sp[None, :] - pts_grid
-        dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
-        locs, idx_ray, _ = rmi.intersects_location(pts_grid, dirs, multiple_hits=False)
-        if len(idx_ray):
-            d = np.linalg.norm(locs - pts_grid[idx_ray], axis=1)
-            w = np.clip(1.0 - d / 95.0, 0.35, 1.0)
-            np.add.at(hits, idx_ray, w)
+        for gs in range(0, len(pts_grid), 2000):
+            ge = min(len(pts_grid), gs + 2000)
+            pg = pts_grid[gs:ge]
+            dirs = sp[None, :] - pg
+            dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+            locs, idx_ray, _ = rmi.intersects_location(pg, dirs, multiple_hits=False)
+            if len(idx_ray):
+                d = np.linalg.norm(locs - pg[idx_ray], axis=1)
+                w = np.clip(1.0 - d / 95.0, 0.35, 1.0)
+                np.add.at(hits, gs + idx_ray, w)
 
     shadow = np.clip((hits / float(n_s)) * 0.62, 0.0, 0.62).reshape(H, W)
     wx = np.minimum(1.0, np.minimum(np.linspace(0, 1, W), np.linspace(1, 0, W)) * 8.0)
@@ -155,16 +177,13 @@ def bake_shadow_webp(stl_path, out_rel, bmin, bmax):
 
 
 def process_stl_to_bin(stl_path, target_faces=28000):
-    """Simplify STL to ~28k faces (120fps budget), smooth-shade, bake 32-ray AO, quantize."""
+    """Simplify STL to ~28k faces (120fps budget), smooth-shade, bake 16-ray AO, quantize."""
     fine = trimesh.load(stl_path)
-    reduction = min(0.95, max(0.0, 1.0 - target_faces / len(fine.faces)))
-    v, f = fast_simplification.simplify(fine.vertices, fine.faces, reduction)
-    m = trimesh.Trimesh(v, f)
+    m = _simplify(fine, target_faces)
     s = trimesh.graph.smooth_shade(m, angle=np.radians(32))
     V, F, N = s.vertices, s.faces, s.vertex_normals
 
-    pv, pf = fast_simplification.simplify(m.vertices, m.faces, min(0.97, 1.0 - min(1100, len(m.faces)) / len(m.faces)))
-    proxy = trimesh.Trimesh(pv, pf)
+    proxy = _load_proxy(stl_path, fine_mesh=m, target_faces=1100)
     ao8 = bake_ao(V, N, proxy)
 
     c = 0.5 * (V.min(0) + V.max(0))
@@ -192,10 +211,7 @@ def process_stl_to_bin(stl_path, target_faces=28000):
 
 def render_ortho_webp(stl_path, R, out_rel, px_per_mm=10.0, ss=2):
     """2x supersampled smooth-shaded metallic orthographic render saved as transparent WebP."""
-    fine = trimesh.load(stl_path)
-    red = min(0.91, max(0.0, 1.0 - min(48000, len(fine.faces)) / len(fine.faces)))
-    v, f = fast_simplification.simplify(fine.vertices, fine.faces, red)
-    dm = trimesh.Trimesh(v, f)
+    dm = _simplify(trimesh.load(stl_path), 48000)
     vn = dm.vertex_normals @ R.T
     Vv = dm.vertices @ R.T
     tri = Vv[dm.faces]
@@ -242,10 +258,7 @@ def render_ortho_webp(stl_path, R, out_rel, px_per_mm=10.0, ss=2):
 
 def render_thumb_webp(stl_path, out_rel, rx_deg=18, ry_deg=-28):
     """Render a crisp 260x190 transparent WebP 3/4 chrome thumbnail for the gallery strip."""
-    fine = trimesh.load(stl_path)
-    red = min(0.93, max(0.0, 1.0 - min(28000, len(fine.faces)) / len(fine.faces)))
-    v, f = fast_simplification.simplify(fine.vertices, fine.faces, red)
-    dm = trimesh.Trimesh(v, f)
+    dm = _simplify(trimesh.load(stl_path), 28000)
     c = 0.5 * (dm.bounds[0] + dm.bounds[1])
 
     rx, ry = np.radians([rx_deg, ry_deg])
@@ -369,6 +382,53 @@ def build_knob_figs(num, stl_path, meta, pin_x, pin_y, clearance_mm):
     return fw, sw, front_svg, side_svg
 
 
+def build_vertical_pull_figs(num, stl_path, meta, pitch_mm, clearance_mm, clearance_note):
+    """Vertical technical drawings at uniform mm scale with vertical M4 screw pitch."""
+    R_front = np.eye(3)
+    R_side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)
+    f_rel = f"drawings/model{num}_front.webp"
+    s_rel = f"drawings/model{num}_side.webp"
+    fx0, fx1, fy0, fy1 = render_ortho_webp(stl_path, R_front, f_rel, px_per_mm=6.0)
+    sx0, sx1, sy0, sy1 = render_ortho_webp(stl_path, R_side, s_rel, px_per_mm=6.0)
+
+    bmin, bmax = meta["bmin"], meta["bmax"]
+    x0, x1 = bmin[0], bmax[0]
+    y_top, y_bot = -bmax[1], -bmin[1]
+    w, h, z1 = x1 - x0, y_bot - y_top, bmax[2]
+    py = pitch_mm / 2.0
+
+    fvx0, fvx1 = x0 - 20.0, x1 + 22.0
+    fvy0, fvy1 = y_top - 15.0, y_bot + 16.0
+    fw, fh = fvx1 - fvx0, fvy1 - fvy0
+
+    front_svg = f"""<figure><svg class="dimfig" viewBox="{fvx0:.2f} {fvy0:.2f} {fw:.2f} {fh:.2f}" role="img" aria-label="Front view: {w:.1f} mm wide, {h:.1f} mm tall; twin M4 screws on standard {pitch_mm:.1f} mm vertical centres.">
+<defs><marker id="ar-f" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,1.6 L10,5 L0,8.4 z" class="arrowhead"/></marker></defs>
+<image href="{f_rel}" x="{fx0:.3f}" y="{-fy1:.3f}" width="{fx1 - fx0:.3f}" height="{fy1 - fy0:.3f}"/>
+{dim_h(x0, x1, y_top, y_top - 8.5, f"{w:.1f}")}
+{dim_v(y_top, y_bot, x0, x0 - 9.0, f"{h:.1f}")}
+{dim_v(-py, py, x1, x1 + 9.0, f"{pitch_mm:.1f}", side="right")}
+<line class="axis" x1="-6" y1="{-py:.1f}" x2="6" y2="{-py:.1f}"/><line class="axis" x1="0" y1="{-py - 6:.1f}" x2="0" y2="{-py + 6:.1f}"/>
+<circle class="axis-c" cx="0" cy="{-py:.1f}" r="2.0"/>
+<line class="axis" x1="-6" y1="{py:.1f}" x2="6" y2="{py:.1f}"/><line class="axis" x1="0" y1="{py - 6:.1f}" x2="0" y2="{py + 6:.1f}"/>
+<circle class="axis-c" cx="0" cy="{py:.1f}" r="2.0"/>
+<text class="tag" x="4.0" y="{-py + 1.0:.1f}">M4</text>
+<text class="tag" x="4.0" y="{py + 1.0:.1f}">M4</text>
+</svg><figcaption>Front. Twin concealed M4 screws on standard {pitch_mm:.1f} mm vertical centres.</figcaption></figure>"""
+
+    svx0, svx1 = -14.0, z1 + 10.0
+    sw = svx1 - svx0
+    side_svg = f"""<figure><svg class="dimfig" viewBox="{svx0:.2f} {fvy0:.2f} {sw:.2f} {fh:.2f}" role="img" aria-label="Side view: projects {z1:.1f} mm from the door, {clearance_mm:.1f} mm rear finger clearance.">
+<defs><marker id="ar-s" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,1.6 L10,5 L0,8.4 z" class="arrowhead"/></marker></defs>
+<rect class="door" x="-9.00" y="{y_top - 6.0:.2f}" width="9" height="{h + 12.0:.2f}"/>
+<text class="note" x="-4.50" y="{y_top - 2.2:.2f}" text-anchor="middle">door</text>
+<image href="{s_rel}" x="0.000" y="{-sy1:.3f}" width="{sx1 - sx0:.3f}" height="{sy1 - sy0:.3f}"/>
+{dim_h(0.0, z1, y_top, y_top - 8.5, f"{z1:.1f}", marker="ar-s")}
+{dim_h(0.0, clearance_mm, y_bot, y_bot + 8.5, f"{clearance_mm:.1f}", marker="ar-s", text_side="below")}
+</svg><figcaption>Side, door on the left. {clearance_note}</figcaption></figure>"""
+
+    return fw, sw, front_svg, side_svg
+
+
 def build_pull_figs(num, stl_path, meta, pitch_mm, clearance_mm, clearance_note):
     R_front = np.eye(3)
     R_side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)
@@ -404,6 +464,53 @@ def build_pull_figs(num, stl_path, meta, pitch_mm, clearance_mm, clearance_note)
     svx0, svx1 = -14.0, z1 + 10.0
     sw = svx1 - svx0
     side_svg = f"""<figure><svg class="dimfig" viewBox="{svx0:.2f} {fvy0:.2f} {sw:.2f} {fh:.2f}" role="img" aria-label="Side view: projects {z1:.1f} mm from the door, {clearance_mm:.1f} mm finger clearance.">
+<defs><marker id="ar-s" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,1.6 L10,5 L0,8.4 z" class="arrowhead"/></marker></defs>
+<rect class="door" x="-9.00" y="{y_top - 6.0:.2f}" width="9" height="{h + 12.0:.2f}"/>
+<text class="note" x="-4.50" y="{y_top - 2.2:.2f}" text-anchor="middle">door</text>
+<image href="{s_rel}" x="0.000" y="{-sy1:.3f}" width="{sx1 - sx0:.3f}" height="{sy1 - sy0:.3f}"/>
+{dim_h(0.0, z1, y_top, y_top - 8.5, f"{z1:.1f}", marker="ar-s")}
+{dim_h(0.0, clearance_mm, y_bot, y_bot + 8.5, f"{clearance_mm:.1f}", marker="ar-s", text_side="below")}
+</svg><figcaption>Side, door on the left. {clearance_note}</figcaption></figure>"""
+
+    return fw, sw, front_svg, side_svg
+
+
+def build_vertical_pull_figs(num, stl_path, meta, pitch_mm, clearance_mm, clearance_note):
+    """Vertical technical drawings at uniform mm scale with vertical M4 screw pitch."""
+    R_front = np.eye(3)
+    R_side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)
+    f_rel = f"drawings/model{num}_front.webp"
+    s_rel = f"drawings/model{num}_side.webp"
+    fx0, fx1, fy0, fy1 = render_ortho_webp(stl_path, R_front, f_rel, px_per_mm=6.0)
+    sx0, sx1, sy0, sy1 = render_ortho_webp(stl_path, R_side, s_rel, px_per_mm=6.0)
+
+    bmin, bmax = meta["bmin"], meta["bmax"]
+    x0, x1 = bmin[0], bmax[0]
+    y_top, y_bot = -bmax[1], -bmin[1]
+    w, h, z1 = x1 - x0, y_bot - y_top, bmax[2]
+    py = pitch_mm / 2.0
+
+    fvx0, fvx1 = x0 - 20.0, x1 + 22.0
+    fvy0, fvy1 = y_top - 15.0, y_bot + 16.0
+    fw, fh = fvx1 - fvx0, fvy1 - fvy0
+
+    front_svg = f"""<figure><svg class="dimfig" viewBox="{fvx0:.2f} {fvy0:.2f} {fw:.2f} {fh:.2f}" role="img" aria-label="Front view: {w:.1f} mm wide, {h:.1f} mm tall; twin M4 screws on standard {pitch_mm:.1f} mm vertical centres.">
+<defs><marker id="ar-f" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,1.6 L10,5 L0,8.4 z" class="arrowhead"/></marker></defs>
+<image href="{f_rel}" x="{fx0:.3f}" y="{-fy1:.3f}" width="{fx1 - fx0:.3f}" height="{fy1 - fy0:.3f}"/>
+{dim_h(x0, x1, y_top, y_top - 8.5, f"{w:.1f}")}
+{dim_v(y_top, y_bot, x0, x0 - 9.0, f"{h:.1f}")}
+{dim_v(-py, py, x1, x1 + 9.0, f"{pitch_mm:.1f}", side="right")}
+<line class="axis" x1="-6" y1="{-py:.1f}" x2="6" y2="{-py:.1f}"/><line class="axis" x1="0" y1="{-py - 6:.1f}" x2="0" y2="{-py + 6:.1f}"/>
+<circle class="axis-c" cx="0" cy="{-py:.1f}" r="2.0"/>
+<line class="axis" x1="-6" y1="{py:.1f}" x2="6" y2="{py:.1f}"/><line class="axis" x1="0" y1="{py - 6:.1f}" x2="0" y2="{py + 6:.1f}"/>
+<circle class="axis-c" cx="0" cy="{py:.1f}" r="2.0"/>
+<text class="tag" x="4.0" y="{-py + 1.0:.1f}">M4</text>
+<text class="tag" x="4.0" y="{py + 1.0:.1f}">M4</text>
+</svg><figcaption>Front. Twin concealed M4 screws on standard {pitch_mm:.1f} mm vertical centres.</figcaption></figure>"""
+
+    svx0, svx1 = -14.0, z1 + 10.0
+    sw = svx1 - svx0
+    side_svg = f"""<figure><svg class="dimfig" viewBox="{svx0:.2f} {fvy0:.2f} {sw:.2f} {fh:.2f}" role="img" aria-label="Side view: projects {z1:.1f} mm from the door, {clearance_mm:.1f} mm rear finger clearance.">
 <defs><marker id="ar-s" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,1.6 L10,5 L0,8.4 z" class="arrowhead"/></marker></defs>
 <rect class="door" x="-9.00" y="{y_top - 6.0:.2f}" width="9" height="{h + 12.0:.2f}"/>
 <text class="note" x="-4.50" y="{y_top - 2.2:.2f}" text-anchor="middle">door</text>
@@ -783,7 +890,7 @@ footer {{ border-top: 1px solid var(--line); padding-top: 16px; display: flex; f
         </div>
       </div>
       <dl class="spec" id="m-spec"></dl>
-      <p class="small">Choose “On a drawer” above the 3D view to inspect the handle at real size on a chest of drawers.</p>
+      <p class="small" id="room-hint">Choose “On a drawer” above the 3D view to inspect the handle at real size on a chest of drawers.</p>
     </div>
   </div>
 
@@ -992,17 +1099,21 @@ door.position.set(0, 0, -0.05);
 studio.add(door);
 scene.add(studio);
 
-// ---- lazy room scene ----
+// ---- lazy room scene (chest of drawers + tall vertical cabinet) ----
 const HANDLE_FROM_FLOOR = 0.6957;
 const FH = 242.67, GAP = 3, CW = 1400;
 const X = 0, floorY = -HANDLE_FROM_FLOOR * 1000;
+const CAB_HANDLE_Y = floorY + 1050;
 const room = new THREE.Group();
 room.visible = false;
 scene.add(room);
+const drawerGroup = new THREE.Group();
+const cabinetGroup = new THREE.Group();
+cabinetGroup.visible = false;
+room.add(drawerGroup, cabinetGroup);
 let roomBuilt = false;
-let roomHandles = [];
-let roomShadows = [];
-let drawerYs = [];
+let roomHandles = [], roomShadows = [], drawerYs = [];
+let cabinetHandles = [], cabinetShadows = [];
 let drawerMat = null;
 
 function buildRoomScene() {{
@@ -1061,38 +1172,76 @@ function buildRoomScene() {{
     g.fillStyle = 'rgba(120,96,70,0.55)'; g.beginPath(); g.arc(442, 300, 70, 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#8a7c69'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 392); g.lineTo(590, 392); g.stroke();
   }});
+  const stoneTex = canvasTex(256, 256, (g, w, h) => {{
+    g.fillStyle = '#e7e0d5'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 18; i++) {{
+      g.strokeStyle = `rgba(148,136,120,${{0.10 + rnd() * 0.16}})`;
+      g.lineWidth = 0.8 + rnd() * 2.2;
+      g.beginPath();
+      let x = rnd() * w, y = rnd() * h;
+      g.moveTo(x, y);
+      for (let s = 0; s < 5; s++) {{ x += (rnd() - 0.3) * 58; y += (rnd() - 0.5) * 34; g.lineTo(x, y); }}
+      g.stroke();
+    }}
+  }}, [1.4, 1.4]);
 
   drawerMat = new THREE.MeshStandardMaterial({{ color: 0xb0a596, map: brushed, roughness: 0.42 }});
   const carcassMat = new THREE.MeshStandardMaterial({{ color: 0x8f8476, map: brushed, roughness: 0.48 }});
-  const add = (geo, m, x, y, z, cast = true) => {{ const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; room.add(o); return o; }};
+  const addTo = (parent, geo, m, x, y, z, cast = true) => {{ const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; }};
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  add(box(CW, 740, 460), carcassMat, X, floorY + 450, -250);
-  add(box(CW + 20, 25, 500), drawerMat, X, floorY + 832.5, -240);
-  add(box(CW - 60, 80, 420), new THREE.MeshStandardMaterial({{ color: 0x3a342e, roughness: 0.7 }}), X, floorY + 40, -280);
+
+  // Shared architectural room shell (wall, baseboard, oak floor)
+  const plaster = new THREE.MeshStandardMaterial({{ color: 0xdcd3c5, roughness: 0.95 }});
+  addTo(room, new THREE.PlaneGeometry(8000, 3400), plaster, X, floorY + 1700, -500, false);
+  addTo(room, box(8000, 90, 18), new THREE.MeshStandardMaterial({{ color: 0xebe5da, roughness: 0.8 }}), X, floorY + 45, -491);
+  const floor = addTo(room, new THREE.PlaneGeometry(8000, 8000), new THREE.MeshStandardMaterial({{ map: oak, roughness: 0.52 }}), X, floorY, 1500, false);
+  floor.rotation.x = -Math.PI / 2;
+
+  // 1) 3-drawer chest group (horizontal knobs & pulls)
+  addTo(drawerGroup, box(CW, 740, 460), carcassMat, X, floorY + 450, -250);
+  addTo(drawerGroup, box(CW + 20, 25, 500), drawerMat, X, floorY + 832.5, -240);
+  addTo(drawerGroup, box(CW - 60, 80, 420), new THREE.MeshStandardMaterial({{ color: 0x3a342e, roughness: 0.7 }}), X, floorY + 40, -280);
   for (let k = 0; k < 3; k++) {{
     const y = floorY + 817 - FH / 2 - k * (FH + GAP);
     drawerYs.push(y);
-    add(box(CW - 2 * GAP, FH, 20), drawerMat, X, y, -10);
+    addTo(drawerGroup, box(CW - 2 * GAP, FH, 20), drawerMat, X, y, -10);
     const rsMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat);
     rsMesh.position.set(0, y, 0.08);
-    room.add(rsMesh);
+    drawerGroup.add(rsMesh);
     roomShadows.push(rsMesh);
     const h = new THREE.Mesh(new THREE.BufferGeometry(), mat);
-    room.add(h);
+    drawerGroup.add(h);
     roomHandles.push(h);
   }}
-  const plaster = new THREE.MeshStandardMaterial({{ color: 0xdcd3c5, roughness: 0.95 }});
-  add(new THREE.PlaneGeometry(8000, 3200), plaster, X, floorY + 1600, -500, false);
-  add(box(8000, 90, 18), new THREE.MeshStandardMaterial({{ color: 0xebe5da, roughness: 0.8 }}), X, floorY + 45, -491);
-  const floor = add(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshStandardMaterial({{ map: oak, roughness: 0.52 }}), X, floorY, 1500, false);
-  floor.rotation.x = -Math.PI / 2;
-  add(box(720, 520, 26), new THREE.MeshStandardMaterial({{ color: 0x2b2622, roughness: 0.6 }}), X + 90, floorY + 1530, -487);
-  add(new THREE.PlaneGeometry(660, 460), new THREE.MeshStandardMaterial({{ map: art, roughness: 0.9 }}), X + 90, floorY + 1530, -473.8, false);
-  const vase = add(new THREE.LatheGeometry([[0, 0], [58, 0], [72, 30], [93, 110], [88, 172], [56, 232], [34, 272], [39, 304], [33, 306]].map(([r, y]) => new THREE.Vector2(r, y)), 64),
+  addTo(drawerGroup, box(720, 520, 26), new THREE.MeshStandardMaterial({{ color: 0x2b2622, roughness: 0.6 }}), X + 90, floorY + 1530, -487);
+  addTo(drawerGroup, new THREE.PlaneGeometry(660, 460), new THREE.MeshStandardMaterial({{ map: art, roughness: 0.9 }}), X + 90, floorY + 1530, -473.8, false);
+  const vase = addTo(drawerGroup, new THREE.LatheGeometry([[0, 0], [58, 0], [72, 30], [93, 110], [88, 172], [56, 232], [34, 272], [39, 304], [33, 306]].map(([r, y]) => new THREE.Vector2(r, y)), 64),
     new THREE.MeshPhysicalMaterial({{ color: 0xe9e2d6, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.2 }}), X + 480, floorY + 845, -270);
   vase.material.side = THREE.DoubleSide;
-  add(box(255, 34, 185), new THREE.MeshStandardMaterial({{ color: 0x5c5247, roughness: 0.8 }}), X - 470, floorY + 862, -255).rotation.y = 0.06;
-  add(box(238, 28, 172), new THREE.MeshStandardMaterial({{ color: 0xb9ac97, roughness: 0.85 }}), X - 462, floorY + 893, -262).rotation.y = -0.05;
+  addTo(drawerGroup, box(255, 34, 185), new THREE.MeshStandardMaterial({{ color: 0x5c5247, roughness: 0.8 }}), X - 470, floorY + 862, -255).rotation.y = 0.06;
+  addTo(drawerGroup, box(238, 28, 172), new THREE.MeshStandardMaterial({{ color: 0xb9ac97, roughness: 0.85 }}), X - 462, floorY + 893, -262).rotation.y = -0.05;
+
+  // 2) Tall vertical double-door cabinet group (vertical cabinet pulls)
+  const plinthMat = new THREE.MeshStandardMaterial({{ color: 0x3a342e, roughness: 0.72 }});
+  addTo(cabinetGroup, box(1200, 80, 460), plinthMat, -54, floorY + 40, -255);
+  addTo(cabinetGroup, box(1200, 2040, 480), carcassMat, -54, floorY + 1100, -260);
+  addTo(cabinetGroup, box(596, 2034, 20), drawerMat, -354, floorY + 1100, -10);
+  addTo(cabinetGroup, box(596, 2034, 20), drawerMat, 246, floorY + 1100, -10);
+  // Adjacent veined-marble counter & sculpted travertine bowl (quiet architectural vignette)
+  addTo(cabinetGroup, box(700, 850, 520), carcassMat, -1020, floorY + 425, -245);
+  addTo(cabinetGroup, box(712, 28, 534), new THREE.MeshStandardMaterial({{ map: stoneTex, roughness: 0.36 }}), -1020, floorY + 864, -240);
+  const bowl = addTo(cabinetGroup, new THREE.LatheGeometry([[0, 0], [82, 0], [116, 44], [126, 98], [112, 102], [102, 52], [68, 14], [0, 12]].map(([r, y]) => new THREE.Vector2(r, y)), 48),
+    new THREE.MeshStandardMaterial({{ color: 0xded5c6, roughness: 0.82 }}), -910, floorY + 878, -220);
+  bowl.material.side = THREE.DoubleSide;
+  [0, -108].forEach((hx) => {{
+    const cs = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat);
+    cs.position.set(hx, CAB_HANDLE_Y, 0.08);
+    cabinetGroup.add(cs);
+    cabinetShadows.push(cs);
+    const ch = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+    cabinetGroup.add(ch);
+    cabinetHandles.push(ch);
+  }});
 
   applySurface(activeSurface);
   if (geomCache.has(activeId)) applyAssetsToScene(geomCache.get(activeId), shadowCache.get(activeId));
@@ -1203,19 +1352,26 @@ function requestRender() {{
 }}
 
 function viewPose(mode, name) {{
-  const {{ bw, bh, cz }} = modelState();
+  const {{ m, bw, bh, cz }} = modelState();
   if (mode === 'studio') {{
     const target = V3(0, 0, cz);
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const dist = Math.max((bh * 0.52 + 12) / t, (bw * 0.56 + 22) / (t * camera.aspect));
     return {{ target, pos: V3(...STUDIO_DIRS[name]).normalize().multiplyScalar(dist).add(target) }};
   }}
+  const isVert = m.mountType === 'vertical';
   const closeZ = Math.max(290, bw * 2.75);
-  const ROOM_POSES = {{
-    wide:     {{ target: [0, floorY + 760, -250], pos: [700, floorY + 1500, 2750], widen: 1 }},
-    standing: {{ target: [0, -90, 0], pos: [260, floorY + 1600, 900], widen: 1 }},
-    close:    {{ target: [0, 0, cz], pos: [-closeZ * 0.52, 60, closeZ], widen: 0 }},
-  }};
+  const ROOM_POSES = isVert
+    ? {{
+        wide:     {{ target: [-54, floorY + 1100, -240], pos: [820, floorY + 1350, 3100], widen: 1 }},
+        standing: {{ target: [-54, CAB_HANDLE_Y, 0],     pos: [280, CAB_HANDLE_Y + 180, 1080], widen: 1 }},
+        close:    {{ target: [0, CAB_HANDLE_Y, cz],      pos: [-230, CAB_HANDLE_Y + 45, 460], widen: 0 }},
+      }}
+    : {{
+        wide:     {{ target: [0, floorY + 760, -250], pos: [700, floorY + 1500, 2750], widen: 1 }},
+        standing: {{ target: [0, -90, 0], pos: [260, floorY + 1600, 900], widen: 1 }},
+        close:    {{ target: [0, 0, cz], pos: [-closeZ * 0.52, 60, closeZ], widen: 0 }},
+      }};
   const r = ROOM_POSES[name], target = V3(...r.target), pos = V3(...r.pos);
   const k = r.widen ? Math.max(1, 1.2 / camera.aspect) : 1;
   return {{ target, pos: pos.sub(target).multiplyScalar(k).add(target) }};
@@ -1269,7 +1425,7 @@ function clampTarget() {{
     const hx = Math.max(70, bw * 0.75), hy = Math.max(70, bh * 0.75);
     _boxMin.set(-hx, -hy, cz - 40); _boxMax.set(hx, hy, cz + 40);
   }} else {{
-    _boxMin.set(-1300, floorY + 40, -480); _boxMax.set(1300, floorY + 1900, 500);
+    _boxMin.set(-1300, floorY + 40, -480); _boxMax.set(1300, floorY + 2200, 500);
   }}
   _v0.copy(controls.target).clamp(_boxMin, _boxMax).sub(controls.target);
   if (_v0.lengthSq() > 0) {{ controls.target.add(_v0); camera.position.add(_v0); }}
@@ -1432,12 +1588,12 @@ function updateSceneControls(instant, resetPose = true) {{
   sun.intensity = isStudio ? 1.50 : 2.55;
   rimLight.visible = isStudio;
   if (!isStudio) {{
-    placeSun(V3(-1700, floorY + 2300, 1500), V3(0, floorY + 500, -250), 1250, 100, 7000);
+    placeSun(V3(-1700, floorY + 2500, 1600), V3(0, floorY + 850, -250), 1600, 100, 7500);
     renderer.shadowMap.needsUpdate = true;
   }}
   camera.near = isStudio ? 1 : 5; camera.far = isStudio ? 3000 : 20000; camera.updateProjectionMatrix();
   Object.assign(controls, isStudio
-    ? {{ minDistance: 105, maxDistance: Math.max(650, bw * 5.5), minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, maxPolarAngle: Math.PI }}
+    ? {{ minDistance: 105, maxDistance: Math.max(650, Math.max(bw, bh) * 5.5), minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, maxPolarAngle: Math.PI }}
     : {{ minDistance: 140, maxDistance: 3600, minAzimuthAngle: -1.2, maxAzimuthAngle: 1.2, maxPolarAngle: 1.62 }});
   document.getElementById('views-studio').hidden = !isStudio;
   document.getElementById('views-room').hidden = isStudio;
@@ -1475,6 +1631,9 @@ function applyAssetsToScene(geom, shTex) {{
   studioShadow.scale.set(sw, sh, 1);
 
   if (roomBuilt) {{
+    const isVert = m.mountType === 'vertical';
+    drawerGroup.visible = !isVert;
+    cabinetGroup.visible = isVert;
     roomHandles.forEach((h, i) => {{
       h.geometry = geom;
       h.position.set(-cx, drawerYs[i] - cy, 0);
@@ -1482,6 +1641,15 @@ function applyAssetsToScene(geom, shTex) {{
     roomShadows.forEach((rs, i) => {{
       rs.position.set(scx, drawerYs[i] + scy, 0.08);
       rs.scale.set(sw, sh, 1);
+    }});
+    const cabXs = [0, -108];
+    cabinetHandles.forEach((h, i) => {{
+      h.geometry = geom;
+      h.position.set(cabXs[i] - cx, CAB_HANDLE_Y - cy, 0);
+    }});
+    cabinetShadows.forEach((cs, i) => {{
+      cs.position.set(cabXs[i] + scx, CAB_HANDLE_Y + scy, 0.08);
+      cs.scale.set(sw, sh, 1);
     }});
     renderer.shadowMap.needsUpdate = true;
   }}
@@ -1497,9 +1665,16 @@ function renderModelMeta(m) {{
   document.getElementById('d-sub').textContent = m.designSub;
   document.getElementById('d-cols').innerHTML = m.designParas.map((p) => `<p>${{p}}</p>`).join('');
 
+  const isVert = m.mountType === 'vertical';
+  document.getElementById('s-room').textContent = isVert ? 'On a cabinet' : 'On a drawer';
+  document.getElementById('room-hint').textContent = isVert
+    ? 'Choose “On a cabinet” above the 3D view to inspect the handle at real size on tall vertical cabinet doors.'
+    : 'Choose “On a drawer” above the 3D view to inspect the handle at real size on a chest of drawers.';
+
   const figsEl = document.getElementById('dims-figs');
   figsEl.style.setProperty('--fw', m.dimsFw + 'fr');
   figsEl.style.setProperty('--sw', m.dimsSw + 'fr');
+  figsEl.style.maxWidth = m.dimsMaxW || '820px';
   figsEl.innerHTML = m.frontSvg + m.sideSvg;
 
   document.getElementById('f-sub').textContent = m.fixingSub;
@@ -1667,11 +1842,11 @@ def main():
     m2_fw, m2_sw, m2_front, m2_side = build_knob_figs("02", M02_STL, m2_meta, float(g2["pin_pt"][0]), float(g2["pin_pt"][1]), 7.0)
     print(f"model02: bin.gz {m2_sz/1e3:.1f} KB, shadowRect={m2_meta['shadowRect']}")
 
-    # 3. Model 03 (The Double Helix)
+    # 3. Model 03 (The Chain - vertical cabinet handle)
     m3_meta, m3_sz = cached_assets("03", M03_STL)
-    render_thumb_webp(M03_STL, "thumbs/model03.webp", rx_deg=24, ry_deg=-22)
-    m3_fw, m3_sw, m3_front, m3_side = build_pull_figs(
-        "03", M03_STL, m3_meta, 128.0, 14.0, "14.0 mm behind the central braid."
+    render_thumb_webp(M03_STL, "thumbs/model03.webp", rx_deg=10, ry_deg=-34)
+    m3_fw, m3_sw, m3_front, m3_side = build_vertical_pull_figs(
+        "03", M03_STL, m3_meta, 192.0, 10.3, "10.3 mm behind rear links; 20.5 mm behind flat links."
     )
     print(f"model03: bin.gz {m3_sz/1e3:.1f} KB, shadowRect={m3_meta['shadowRect']}")
 
@@ -1778,38 +1953,40 @@ def main():
         },
         "03": {
             "num": "03",
-            "name": "The Double Helix",
-            "role": "128 mm pull",
-            "docKind": "Sculptural drawer pull",
+            "name": "The Chain",
+            "role": "192 mm vertical pull",
+            "docKind": "Vertical cabinet door handle",
+            "mountType": "vertical",
+            "dimsMaxW": "460px",
             "thumbUrl": "thumbs/model03.webp",
             "shadowUrl": "shadows/model03.webp",
             "shadowRect": m3_meta["shadowRect"],
             "meshUrl": "meshes/model03.bin.gz",
             "meta": {k: v for k, v in m3_meta.items() if k != "shadowRect"},
-            "lead": "Two solid round brass strands braiding through a full 540-degree double helix and looping smoothly at both ends. Cast as one continuous hollow-core braid on standard 128 mm centres.",
+            "lead": "Seven interlocking solid-brass chain links cast as one rigid vertical pull, framed by top and bottom circular bezel rosettes on standard 192 mm vertical centres.",
             "specs": [
                 ["Overall size", f"{w3:.1f} × {h3:.1f} × {d3:.1f} mm"],
-                ["Braid", "1.5-turn closed double helix"],
-                ["Strands", "Ø 8.4 mm solid round"],
+                ["Links", "7 interlocked (3 flat, 4 edge-on)"],
+                ["Wire", "Ø 9.0 mm, solid round"],
                 ["Material", "Solid cast brass"],
-                ["Weight", "approx. 183 g"],
-                ["Finger space", "14.0 mm behind central braid"],
-                ["Fixing", "2 concealed M4 (128 mm pitch)"],
+                ["Weight", "approx. 391 g"],
+                ["Finger space", "10.3 mm rear / 20.5 mm flat"],
+                ["Fixing", "2 concealed M4 (192 mm vertical)"],
             ],
-            "designSub": "Cast open braid, zero seams",
+            "designSub": "Seven links, one rigid pull",
             "designParas": [
-                "Designed expressly for lost-wax investment casting and 5-axis finishing. Two Ø 8.4 mm strands weave through three open almond-shaped windows across the span before turning gracefully around cantilevered loops at each end.",
-                "Because light passes directly between the front and rear strands, every angle throws bright opposing reflections across the braid while both Ø 10 mm M4 standoffs hide cleanly behind the rear strand.",
+                "Alternating flat and edge-on stadium links fuse invisibly at each crown by just under a millimetre, so the silhouette reads like a taut hanging chain while pulling a tall wardrobe or pantry door with zero flex.",
+                "Compact terminal edge-on loops seat straight into filleted Ø 22.0 mm architectural rosettes, with Ø 8.8 mm standoffs hidden completely behind the rear bars on standard 192 mm vertical centres.",
             ],
             "dimsFw": f"{m3_fw:.2f}",
             "dimsSw": f"{m3_sw:.2f}",
             "frontSvg": m3_front,
             "sideSvg": m3_side,
-            "fixingSub": "Standard 128 mm twin concealed screws",
+            "fixingSub": "Standard 192 mm vertical twin screws",
             "fixingSteps": [
-                'Mark two horizontal centres <span class="num">128.0 mm</span> apart (<span class="num">14.0 mm</span> in from each outer loop, centred vertically on the handle axis).',
-                'Drill two <span class="num">Ø 4.5 mm</span> through-holes at those marks.',
-                'Fix from inside the drawer front with two M4 machine screws. Each standoff holds <span class="num">10 mm</span> of thread (choose door thickness plus <span class="num">8 mm</span>).',
+                'Mark two vertical centres <span class="num">192.0 mm</span> apart (<span class="num">11.7 mm</span> in from the top and bottom link crowns along the vertical centreline).',
+                'Drill two <span class="num">Ø 4.5 mm</span> through-holes cleanly through the cabinet door.',
+                'Fix from inside the door with two M4 machine screws. Each rosette holds <span class="num">10 mm</span> of thread (choose door thickness plus <span class="num">8 mm</span>).',
             ],
         },
         "04": {
